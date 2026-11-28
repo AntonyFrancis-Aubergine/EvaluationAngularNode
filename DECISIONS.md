@@ -72,6 +72,12 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** a relational database or a second store, because nothing in the brief needs one and it would mean rewriting every model and query.
 **Consequence / revisit when:** I would change the database, or add a second store, only if a requirement strongly demanded it, for example relational reporting. Checked against the local MongoDB 9.0.8; the `docker-compose.yml` pins `mongo:7`, which was not run here (Docker is not installed on this machine).
 
+### D-010 Frontend tests: Vitest with TestBed, instead of Karma (2026-11-28)
+**Options:** keep Karma and Jasmine · move to Vitest with Angular's unit-test builder, keeping TestBed · another runner such as Jest
+**Chose:** Vitest with `@angular/build:unit-test` and TestBed, with jsdom as the DOM — Karma is deprecated and Angular's tooling is moving to Vitest. Because of limited time I chose not to go deep into writing tests with a new library. Instead I read tests written in Vitest with TestBed, which I can understand and explain faster. I cannot yet write them from scratch, and I say so honestly.
+**Rejected:** staying on Karma, because it is deprecated; Jest, because Angular's own builder supports Vitest and keeps TestBed unchanged.
+**Consequence / revisit when:** the project had no frontend specs, so there was nothing to port. I added one small TestBed spec (`app.component.spec.ts`, 2 tests) only to prove the runner, TestBed and zone.js work, and checked that it fails when an assertion is wrong. The step also needed the optional `@angular/build` builder migration that `D-004` said to revisit, jsdom as the DOM (the builder asks for jsdom or happy-dom), and removing Karma, Jasmine and `istanbul-lib-instrument`. Revisit browser-based tests only if a test needs a real browser.
+
 ## With more time
 To be filled in at the end of the work.
 
@@ -80,5 +86,6 @@ I use Claude Code, together with a personal set of workflow skills (`start-proje
 
 - **Stack migration:** the steps were planned and executed with Claude Code. It proposed each step and ran the commands, and I reviewed every diff and approved each step before the next one started.
 - **Process:** work stops at approval gates, and tests are written before fixes and committed separately.
+- **Tests:** the Vitest and TestBed tests so far (`app.component.spec.ts`) were written by Claude Code. I read and review them; I cannot yet write them from scratch.
 
 I will add specifics for the bug fixes and features at the end of the work.
