@@ -33,6 +33,8 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 - What could the response leak? Nothing. Startup errors must not print the secret.
 **Status:** Defined
 
+**Noted for M1-T0 Gate 1 (not yet in the acceptance list):** drop the `dotenv` dependency, because Node loads `.env` files itself. `dotenv` is used in one place: `backend/src/config.js:1` (`require('dotenv').config()`), plus `"dotenv": "16.4.7"` in `backend/package.json`. Node's built-ins are `process.loadEnvFile()` (called in `config.js`, so the npm scripts stay the same) and the `--env-file` / `--env-file-if-exists` flags. A missing `.env` must not crash tests or CI, because `process.loadEnvFile()` throws when the file is absent. This fits next to the env-validation criterion above, so decide it there, and confirm the exact API on the minimum Node (22.22) when planning. The `.env.example` variable names must stay as they are.
+
 ---
 
 ## Next
