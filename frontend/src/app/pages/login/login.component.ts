@@ -56,6 +56,7 @@ export class LoginComponent {
     this.error.set('');
     const { email, password } = this.form.getRawValue();
     this.auth.login(email, password).subscribe({
+      // FIXME(frontend refactor): always opens /appointments; it should go back to the returnUrl when there is a safe one.
       next: () => this.router.navigate(['/appointments']),
       error: (err) => {
         this.error.set(errorMessage(err));

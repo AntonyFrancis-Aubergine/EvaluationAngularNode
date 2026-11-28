@@ -96,6 +96,7 @@ export class AppointmentsComponent implements OnInit {
   cancelReason = '';
 
   ngOnInit(): void {
+    // FIXME(frontend refactor): a temporary failure (no connection, 5xx) shows the same banner as a permanent one, with no Retry.
     // Keep the list fresh so staff see bookings made at the front desk. It stops when the page is left, and a failed
     // request only shows the error: the next poll still runs, because the server may well be back by then.
     interval(REFRESH_MS)

@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import { environment } from '../../../environments/environment';
 import { BookComponent } from './book.component';
@@ -137,6 +138,75 @@ describe('BookComponent', () => {
       await fixture.whenStable();
 
       expect(fixture.componentInstance.error()).not.toBe('');
+    });
+  });
+
+  // Skill rule: a temporary failure (no connection, 5xx) offers Retry, and Retry asks again for the same thing.
+  describe('retry', () => {
+    const doctorsUrl = `${environment.apiUrl}/doctors`;
+    const availability = (r: { url: string }) => r.url === `${doctorsUrl}/d1/availability`;
+    const buttonWith = (page: HTMLElement, text: string) =>
+      [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text));
+    afterEach(() => vi.useRealTimers());
+
+    const open = async () => {
+      vi.useFakeTimers();
+      const fixture = TestBed.createComponent(BookComponent);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(250); // the doctor search waits for a quiet moment before it asks
+      return { fixture, http, page: fixture.nativeElement as HTMLElement };
+    };
+    const settle = async (fixture: { detectChanges(): void }) => {
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    };
+
+    it('offers Retry when the doctors cannot be loaded, and Retry loads them again', async () => {
+      const { fixture, http, page } = await open();
+      http.expectOne((r) => r.url === doctorsUrl).flush('down', { status: 500, statusText: 'Server Error' });
+      await settle(fixture);
+      expect(buttonWith(page, 'Retry')).toBeDefined();
+
+      buttonWith(page, 'Retry')!.click();
+      http.expectOne((r) => r.url === doctorsUrl).flush([doctor]);
+      await settle(fixture);
+
+      expect(page.textContent).toContain('Dr. Test');
+      expect(page.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('offers Retry when the free times cannot be loaded, and Retry loads them again', async () => {
+      const { fixture, http, page } = await open();
+      http.expectOne((r) => r.url === doctorsUrl).flush([doctor]);
+      await settle(fixture);
+      buttonWith(page, 'Dr. Test')!.click();
+      http.expectOne(availability).flush('down', { status: 503, statusText: 'Unavailable' });
+      await settle(fixture);
+      expect(buttonWith(page, 'Retry')).toBeDefined();
+
+      buttonWith(page, 'Retry')!.click();
+      http
+        .expectOne(availability)
+        .flush([{ date: '2030-01-01', slots: [{ time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: true }] }]);
+      await settle(fixture);
+
+      expect(buttonWith(page, '10:00')).toBeDefined();
+      expect(page.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('offers no Retry for a permanent failure', async () => {
+      const { fixture, http, page } = await open();
+      http.expectOne((r) => r.url === doctorsUrl).flush([doctor]);
+      await settle(fixture);
+      buttonWith(page, 'Dr. Test')!.click();
+      http
+        .expectOne(availability)
+        .flush({ error: { code: 'VALIDATION', message: 'That date is outside the booking window.' } }, { status: 400, statusText: 'Bad Request' });
+      await settle(fixture);
+
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain('booking window');
+      expect(buttonWith(page, 'Retry')).toBeUndefined();
     });
   });
 });

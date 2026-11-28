@@ -157,4 +157,53 @@ describe('AppointmentsComponent', () => {
       http.expectOne(`${listUrl}/a1/cancel`); // throws if there are two
     });
   });
+
+  // Skill rule: a temporary failure (no connection, 5xx) offers Retry; a permanent one (4xx) says what is wrong and offers nothing to retry.
+  describe('retry', () => {
+    const listUrl = `${environment.apiUrl}/appointments`;
+    const retryButton = (page: HTMLElement) =>
+      [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry');
+
+    it('offers Retry after a server error, and Retry loads the list again', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      const page: HTMLElement = fixture.nativeElement;
+      await fixture.whenStable();
+      http.expectOne(listUrl).flush('down', { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+      expect(retryButton(page)).toBeDefined();
+
+      retryButton(page)!.click();
+      http.expectOne(listUrl).flush([booked]);
+      await fixture.whenStable();
+
+      expect(page.textContent).toContain('Dr. Test');
+      expect(page.querySelector('[role="alert"]')).toBeNull();
+      expect(retryButton(page)).toBeUndefined();
+    });
+
+    it('offers Retry when the server cannot be reached', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      await fixture.whenStable();
+      http.expectOne(listUrl).error(new ProgressEvent('error'));
+      await fixture.whenStable();
+
+      expect(retryButton(fixture.nativeElement)).toBeDefined();
+    });
+
+    it('offers no Retry for a permanent failure, only what the server said', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      const page: HTMLElement = fixture.nativeElement;
+      await fixture.whenStable();
+      http
+        .expectOne(listUrl)
+        .flush({ error: { code: 'FORBIDDEN', message: 'You cannot see these.' } }, { status: 403, statusText: 'Forbidden' });
+      await fixture.whenStable();
+
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain('You cannot see these.');
+      expect(retryButton(page)).toBeUndefined();
+    });
+  });
 });

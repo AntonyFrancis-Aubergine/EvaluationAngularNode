@@ -130,6 +130,7 @@ export class BookComponent implements OnInit {
   patientId = '';
 
   ngOnInit(): void {
+    // FIXME(frontend refactor): the doctors, the patients and the free times show an error with no Retry, even for a temporary failure.
     // Only the answer for the latest request is used: switchMap drops an earlier one, so a late answer for another
     // doctor or date can never replace the slots that are on screen. Nothing can call loadSlots() before this runs.
     this.slotRequests$

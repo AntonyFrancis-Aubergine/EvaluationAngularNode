@@ -5,5 +5,6 @@ import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
+  // FIXME(frontend refactor): the login page is not told where the visitor was going (no returnUrl).
   return auth.user() ? true : inject(Router).createUrlTree(['/login']);
 };
