@@ -42,6 +42,7 @@ function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
 
   const start = clinicParts(startsAt);
   const end = clinicParts(endsAt);
+  // FIXME(rule 2): clock and endClock are unpadded text ("9:30"), so the comparison below sorts "9" after "1": slots ending before 10:00 are refused, and a start just before opening is accepted
   const clock = `${start.hour}:${pad(start.minute)}`;
   const endClock = `${end.hour}:${pad(end.minute)}`;
   if (start.date !== end.date || clock < doctor.workStart || endClock > doctor.workEnd) {
