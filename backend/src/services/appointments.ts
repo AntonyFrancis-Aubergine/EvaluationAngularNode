@@ -30,7 +30,6 @@ interface AppointmentBody {
 type DoctorHours = Pick<IDoctor, 'name' | 'workStart' | 'workEnd' | 'slotMinutes'>;
 
 const isStaff = (user: Pick<IUser, 'role'>) => user.role === 'receptionist' || user.role === 'admin';
-const pad = (n: number) => String(n).padStart(2, '0');
 
 function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
   if (Number.isNaN(startsAt.getTime())) {
@@ -42,10 +41,9 @@ function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
 
   const start = clinicParts(startsAt);
   const end = clinicParts(endsAt);
-  // FIXME(rule 2): clock and endClock are unpadded text ("9:30"), so the comparison below sorts "9" after "1": slots ending before 10:00 are refused, and a start just before opening is accepted
-  const clock = `${start.hour}:${pad(start.minute)}`;
-  const endClock = `${end.hour}:${pad(end.minute)}`;
-  if (start.date !== end.date || clock < doctor.workStart || endClock > doctor.workEnd) {
+  const startMinutes = start.hour * 60 + start.minute;
+  const endMinutes = end.hour * 60 + end.minute;
+  if (start.date !== end.date || startMinutes < minutesOf(doctor.workStart) || endMinutes > minutesOf(doctor.workEnd)) {
     throw new HttpError(
       400,
       'OUTSIDE_HOURS',
@@ -53,7 +51,7 @@ function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
     );
   }
 
-  const sinceOpening = start.hour * 60 + start.minute - minutesOf(doctor.workStart);
+  const sinceOpening = startMinutes - minutesOf(doctor.workStart);
   if (sinceOpening % doctor.slotMinutes !== 0) {
     throw new HttpError(400, 'OFF_GRID', `Appointments start every ${doctor.slotMinutes} minutes.`);
   }
