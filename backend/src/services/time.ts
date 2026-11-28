@@ -5,6 +5,7 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 
 // Turns a clinic-local date ("2026-12-01") and time ("10:30") into a Date.
 function toInstant(date: string, time: string): Date {
+  // FIXME(rule 3): read in the server's time zone, not the clinic's, so every booked and listed slot shifts on a non-IST server
   return new Date(`${date}T${time}:00`);
 }
 

@@ -54,4 +54,26 @@ describe('AppointmentsComponent', () => {
     expect(page.textContent).toContain('cancelled');
     expect(page.querySelector('button.secondary')).toBeNull();
   });
+
+  // Business rule 3: outside the booking screen, times show in the user's profile time zone.
+  // The same instant is shown for two users; whatever zone this machine is in, it matches at most one of them.
+  it.each([
+    ['America/New_York', /Mon 31 Dec, 23:30/],
+    ['Asia/Tokyo', /Tue 1 Jan, 13:30/],
+  ])('shows the appointment time in the profile time zone of a user in %s', async (timezone, expected) => {
+    localStorage.setItem(
+      'clinicslot.user',
+      JSON.stringify({ _id: 'p1', name: 'Asha', email: 'asha@clinic.test', role: 'patient', timezone }),
+    );
+    const fixture = TestBed.createComponent(AppointmentsComponent);
+    const http = TestBed.inject(HttpTestingController);
+
+    await fixture.whenStable();
+    http
+      .expectOne(`${environment.apiUrl}/appointments`)
+      .flush([{ ...booked, startsAt: '2030-01-01T04:30:00.000Z', endsAt: '2030-01-01T05:00:00.000Z' }]);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('tbody td').textContent).toMatch(expected);
+  });
 });

@@ -13,6 +13,7 @@ const REFRESH_MS = 15000;
 
 @Component({
   selector: 'app-appointments',
+  // FIXME(rule 3): the date pipe in the "When" cell below uses the browser's time zone, not the user's profile time zone
   imports: [DatePipe, FormsModule, RouterLink],
   template: `
     <h1>{{ auth.isStaff() ? 'All appointments' : 'My appointments' }}</h1>
