@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { interval, startWith, switchMap } from 'rxjs';
@@ -65,6 +65,7 @@ const REFRESH_MS = 15000;
       </table>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
     th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }

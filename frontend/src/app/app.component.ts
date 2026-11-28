@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
 
@@ -21,6 +21,7 @@ import { AuthService } from './core/auth.service';
     }
     <main><router-outlet /></main>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .bar { display: flex; align-items: center; gap: 2rem; padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--line); background: var(--surface); }
     .brand { font-weight: 700; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }

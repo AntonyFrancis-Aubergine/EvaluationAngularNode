@@ -46,7 +46,13 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Options:** keep zone.js · move to zoneless change detection
 **Chose:** keep zone.js (0.15.1; Angular 22 accepts 0.15 or 0.16) — zoneless is a separate migration with no benefit for this brief.
 **Rejected:** zoneless, because it changes how change detection works across the app, which is a behaviour risk during a migration that must preserve behaviour.
-**Consequence / revisit when:** `provideZoneChangeDetection` stays in `app.config.ts` and `zone.js` stays in the build and test polyfills. Revisit after the fixes and features are done, if time allows.
+**Consequence / revisit when:** `provideZoneChangeDetection` stays in `app.config.ts` and `zone.js` stays in the build and test polyfills. Revisit right after the Karma to Vitest step (step 3), so a TestBed test can prove the change. Going zoneless needs three small edits (`app.config.ts`, the polyfills in `angular.json`, and the `zone.js` dependency), and a new entry that replaces this one.
+
+### D-006 Accept the Angular 22 migrations that keep pre-22 behaviour (2026-11-28)
+**Options:** accept the migrations' opt-outs (`ChangeDetectionStrategy.Eager` on every component, `withXhr()` on `provideHttpClient`) · adopt Angular 22's new defaults and fix what breaks · remove the opt-outs by hand
+**Chose:** accept them — the migration notes say they retain pre-v22 behaviour, and this task must not change behaviour. It also set `typescript` to 6.0.3, suppressed two new template diagnostics in `tsconfig.app.json` and `tsconfig.spec.json`, and added `istanbul-lib-instrument` for Karma coverage.
+**Rejected:** adopting the new defaults, because that changes change detection and the HTTP backend for the whole app, which is a behaviour change with no frontend tests to catch it; removing the opt-outs by hand, for the same reason.
+**Consequence / revisit when:** the 4 components and `app.config.ts` carry these lines on purpose. `istanbul-lib-instrument` is only needed for Karma, so it goes away with the Karma to Vitest step. Revisit the opt-outs after the fixes and features, if time allows.
 
 ## With more time
 To be filled in at the end of the work.

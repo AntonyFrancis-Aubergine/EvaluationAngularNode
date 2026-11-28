@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -33,6 +33,7 @@ import { errorMessage } from '../../core/error-message';
       <p class="hint">Try asha&#64;clinic.test or reception&#64;clinic.test with the password "password123".</p>
     </section>
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `.login { max-width: 380px; margin: 4rem auto; }`,
 })
 export class LoginComponent {
