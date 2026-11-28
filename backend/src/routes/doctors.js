@@ -1,5 +1,5 @@
 import express from 'express';
-import Doctor from '../models/Doctor.js';
+import Doctor from '../models/Doctor.ts';
 import { HttpError, asyncHandler } from '../errors.js';
 import { authenticate } from '../middleware/auth.js';
 import { availability } from '../services/availability.js';

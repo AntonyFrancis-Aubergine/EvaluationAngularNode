@@ -1,7 +1,7 @@
 import * as db from './db.js';
-import User from './models/User.js';
-import Doctor from './models/Doctor.js';
-import Appointment from './models/Appointment.js';
+import User from './models/User.ts';
+import Doctor from './models/Doctor.ts';
+import Appointment from './models/Appointment.ts';
 
 const PASSWORD = 'password123';
 

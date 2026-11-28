@@ -1,6 +1,6 @@
-import Appointment from '../models/Appointment.js';
-import Doctor from '../models/Doctor.js';
-import User from '../models/User.js';
+import Appointment from '../models/Appointment.ts';
+import Doctor from '../models/Doctor.ts';
+import User from '../models/User.ts';
 import { HttpError } from '../errors.js';
 import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } from './time.js';
 

@@ -1,4 +1,4 @@
-import Appointment from '../models/Appointment.js';
+import Appointment from '../models/Appointment.ts';
 import { HttpError } from '../errors.js';
 import { DATE_RE, toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.js';
 

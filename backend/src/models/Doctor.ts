@@ -1,6 +1,15 @@
 import mongoose from 'mongoose';
 
-const doctorSchema = new mongoose.Schema(
+interface IDoctor {
+  name: string;
+  specialty: string;
+  workStart: string;
+  workEnd: string;
+  slotMinutes: number;
+  active: boolean;
+}
+
+const doctorSchema = new mongoose.Schema<IDoctor>(
   {
     name: { type: String, required: true, trim: true },
     specialty: { type: String, required: true, trim: true },
@@ -13,6 +22,6 @@ const doctorSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-const Doctor = mongoose.model('Doctor', doctorSchema);
+const Doctor = mongoose.model<IDoctor>('Doctor', doctorSchema);
 
 export default Doctor;

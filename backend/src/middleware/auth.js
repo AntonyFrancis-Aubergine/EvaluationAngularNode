@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import config from '../config.js';
-import User from '../models/User.js';
+import User from '../models/User.ts';
 import { HttpError } from '../errors.js';
 
 export function signToken(user) {
