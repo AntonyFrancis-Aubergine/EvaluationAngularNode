@@ -9,9 +9,10 @@
     "dev": "node --watch src/server.ts",
     "seed": "node src/seed.ts",
     "test": "vitest run",
-    "lint": "eslint .",
+    "lint": "eslint . && npm --prefix ../shared run lint",
     "stress": "node scripts/stress-booking.js",
-    "check": "npm run lint && tsc --noEmit && vitest run"
+    "check": "npm run lint && tsc --noEmit && vitest run",
+    "postinstall": "npm --prefix ../shared install --no-audit --no-fund"
   },
   "dependencies": {
     "bcryptjs": "2.4.3",

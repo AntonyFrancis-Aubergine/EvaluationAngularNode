@@ -7,24 +7,16 @@ import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
 import { HttpError, isDuplicateKeyError } from '../errors.ts';
-import { DATE_RE, TIME_RE, toInstant, isRealDate, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
+import type { BookBody, ReasonBody } from '../../../shared/contracts.ts';
+import { PATIENT_WINDOW_DAYS } from '../../../shared/contracts.ts';
+import { toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
-const PATIENT_WINDOW_DAYS = 30;
 
 // Who is making the request: any user document has these two fields.
 interface Actor {
   _id: Types.ObjectId;
   role: Role;
-}
-
-// Request bodies come from the client, so every field is typed unknown and checked below.
-interface AppointmentBody {
-  doctorId?: unknown;
-  patientId?: unknown;
-  date?: unknown;
-  time?: unknown;
-  reason?: unknown;
 }
 
 type DoctorHours = Pick<IDoctor, 'name' | 'workStart' | 'workEnd' | 'slotMinutes'>;
@@ -64,50 +56,23 @@ function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
   }
 }
 
-const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
-
-// An id in a request body must be an id; a missing or malformed one is the client's mistake (400), not a 404.
-function readId(value: unknown, field: string) {
-  if (value === undefined || value === null || value === '') throw new HttpError(400, 'VALIDATION', `${field} is required.`);
-  if (typeof value !== 'string' || !OBJECT_ID_RE.test(value)) throw new HttpError(400, 'VALIDATION', `${field} must be an id.`);
-  return value;
-}
-
-function readSlotInput({ date, time }: AppointmentBody) {
-  if (typeof date !== 'string' || !DATE_RE.test(date) || !isRealDate(date)) {
-    throw new HttpError(400, 'VALIDATION', 'date must be a real date that looks like 2026-12-01.');
-  }
-  if (typeof time !== 'string' || !TIME_RE.test(time)) {
-    throw new HttpError(400, 'VALIDATION', 'time must look like 10:30.');
-  }
-  return toInstant(date, time);
-}
-
-function readReason(reason: unknown) {
-  if (reason === undefined || reason === null) return '';
-  if (typeof reason !== 'string' || reason.length > 500) {
-    throw new HttpError(400, 'VALIDATION', 'reason must be text of 500 characters or fewer.');
-  }
-  return reason.trim();
-}
-
-async function resolvePatient(actor: Actor, patientId: unknown) {
+async function resolvePatient(actor: Actor, patientId: string | undefined) {
   if (actor.role === 'patient') return actor._id;
   if (!patientId) throw new HttpError(400, 'VALIDATION', 'patientId is required when staff book.');
-  const patient = await User.findById(readId(patientId, 'patientId'));
+  const patient = await User.findById(patientId);
   if (!patient || patient.role !== 'patient') {
     throw new HttpError(400, 'VALIDATION', 'patientId must belong to a patient.');
   }
   return patient._id;
 }
 
-async function createAppointment(actor: Actor, body: AppointmentBody) {
-  const doctor = await Doctor.findById(readId(body.doctorId, 'doctorId'));
+async function createAppointment(actor: Actor, body: BookBody) {
+  const doctor = await Doctor.findById(body.doctorId);
   if (!doctor || !doctor.active) throw new HttpError(404, 'NOT_FOUND', 'Doctor not found.');
 
   const patientId = await resolvePatient(actor, body.patientId);
-  const reason = readReason(body.reason);
-  const startsAt = readSlotInput(body);
+  const reason = body.reason ?? '';
+  const startsAt = toInstant(body.date, body.time);
   const endsAt = new Date(startsAt.getTime() + doctor.slotMinutes * 60 * 1000);
   validateSlot(doctor, startsAt, endsAt);
 
@@ -234,8 +199,8 @@ async function changeUpcoming(actor: Actor, id: string, changes: Partial<IAppoin
   throw new HttpError(400, 'ALREADY_STARTED', 'That appointment has already started.');
 }
 
-async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody) {
-  const cancelReason = readReason(body.reason);
+async function cancelAppointment(actor: Actor, id: string, body: ReasonBody) {
+  const cancelReason = body.reason ?? '';
   return changeUpcoming(
     actor,
     id,
@@ -244,8 +209,8 @@ async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody
   );
 }
 
-async function updateReason(actor: Actor, id: string, body: AppointmentBody) {
-  return changeUpcoming(actor, id, { reason: readReason(body.reason) }, 'edited');
+async function updateReason(actor: Actor, id: string, body: ReasonBody) {
+  return changeUpcoming(actor, id, { reason: body.reason ?? '' }, 'edited');
 }
 
 export {

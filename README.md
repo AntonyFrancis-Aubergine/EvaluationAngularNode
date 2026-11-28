@@ -13,14 +13,14 @@ docker compose up -d                 # MongoDB as a single-node replica set
 
 cd backend
 cp .env.example .env
-npm install
+npm install                          # also installs shared/ (the Zod contracts both apps use)
 npm run seed                         # demo users and doctors
 npm run dev                          # http://localhost:4000
 npm test                             # needs MongoDB running
 npm run check                        # lint, type-check, then the tests
 
 cd ../frontend
-npm install
+npm install                          # also installs shared/
 npm start                            # http://localhost:4200
 npx ng test --watch=false            # frontend tests, run once
 npm run build                        # frontend production build

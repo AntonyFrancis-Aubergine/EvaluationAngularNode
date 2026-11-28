@@ -1,6 +1,8 @@
 import express from 'express';
 import User from '../models/User.ts';
 import { updateProfile } from '../services/users.ts';
+import { parse } from '../validation.ts';
+import { profileBody } from '../../../shared/contracts.ts';
 import { asyncHandler } from '../errors.ts';
 import { authenticate, requireRole } from '../middleware/auth.ts';
 
@@ -10,7 +12,7 @@ router.patch(
   '/me',
   authenticate,
   asyncHandler(async (req, res) => {
-    res.json(await updateProfile(req.user, req.body));
+    res.json(await updateProfile(req.user, parse(profileBody, req.body ?? {})));
   }),
 );
 

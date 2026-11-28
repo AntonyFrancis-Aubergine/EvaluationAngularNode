@@ -65,4 +65,5 @@ src/
 - **The app is zoneless.** Anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal. A plain field may only change from a user event, through `ngModel`. The decision is D-011 in [DECISIONS.md](../DECISIONS.md).
 - Components carry `changeDetection: ChangeDetectionStrategy.Eager`, which the Angular 22 migration added to keep the old behaviour (D-006). The ESLint rule that asks for OnPush is switched off for that reason (D-017).
 - HTTP calls go only through `core/api.service.ts`, and error text only through `core/error-message.ts`.
+- Requests are checked with the same contract as the API, `../shared/contracts.ts` (`check(bookBody, …)` before a booking is sent, `check(reasonBody, …)` before a cancel). `npm install` here also installs `../shared` (the `postinstall` script). The decision is D-023.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

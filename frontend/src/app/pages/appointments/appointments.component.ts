@@ -8,6 +8,7 @@ import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
 import { formatWhen } from '../../core/format-time';
 import type { Appointment } from '../../core/models';
+import { check, reasonBody } from '../../../../../shared/contracts';
 
 const REFRESH_MS = 15000;
 
@@ -120,7 +121,14 @@ export class AppointmentsComponent implements OnInit {
   }
 
   confirmCancel(a: Appointment): void {
-    this.api.cancel(a._id, this.cancelReason).subscribe({
+    // The same contract the API checks with (shared/contracts.ts)
+    const checked = check(reasonBody, { reason: this.cancelReason });
+    if (checked.error !== undefined) {
+      this.error.set(checked.error);
+      return;
+    }
+    this.error.set('');
+    this.api.cancel(a._id, checked.data.reason ?? '').subscribe({
       next: (updated) => {
         this.appointments.update((list) => list.map((x) => (x._id === a._id ? { ...x, status: updated.status } : x)));
         this.cancelling.set(null);

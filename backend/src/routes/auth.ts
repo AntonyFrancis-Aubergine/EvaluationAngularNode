@@ -1,6 +1,8 @@
 import express from 'express';
 import User from '../models/User.ts';
 import { HttpError, asyncHandler } from '../errors.ts';
+import { parse } from '../validation.ts';
+import { loginBody } from '../../../shared/contracts.ts';
 import { signToken, authenticate } from '../middleware/auth.ts';
 
 const router = express.Router();
@@ -9,10 +11,7 @@ const router = express.Router();
 router.post(
   '/login',
   asyncHandler(async (req, res) => {
-    const { email, password } = req.body || {};
-    if (typeof email !== 'string' || typeof password !== 'string') {
-      throw new HttpError(400, 'VALIDATION', 'Enter your email and password.');
-    }
+    const { email, password } = parse(loginBody, req.body ?? {});
     // login is the one place that needs the hash, to check the password
     const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+passwordHash');
     if (!user || !(await user.checkPassword(password))) {

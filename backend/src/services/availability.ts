@@ -2,9 +2,9 @@ import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import type { IUser } from '../models/User.ts';
-import { HttpError } from '../errors.ts';
 import { isWithinBookingWindow } from './appointments.ts';
-import { DATE_RE, toInstant, isRealDate, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
+import type { AvailabilityQuery } from '../../../shared/contracts.ts';
+import { toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
 
 type DoctorHours = Pick<IDoctor, 'workStart' | 'workEnd' | 'slotMinutes'> & { _id: Types.ObjectId };
 
@@ -45,25 +45,10 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
   return { date, slots };
 }
 
-const MAX_DAYS = 31;
-
-// One day when it is left out; otherwise a whole number from 1 to 31, so one request cannot ask for unlimited work.
-function readDays(value: unknown) {
-  if (value === undefined) return 1;
-  const days = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : 0;
-  if (days < 1 || days > MAX_DAYS) {
-    throw new HttpError(400, 'VALIDATION', `days must be a whole number from 1 to ${MAX_DAYS}.`);
-  }
-  return days;
-}
-
-// Query values arrive as text (or an array of text) and are checked below, so they are typed unknown.
-async function availability(doctor: DoctorHours, query: { date?: unknown; days?: unknown }, actor: Pick<IUser, 'role'>) {
-  const date = query.date === undefined || query.date === '' ? todayInClinic() : query.date;
-  if (typeof date !== 'string' || !DATE_RE.test(date) || !isRealDate(date)) {
-    throw new HttpError(400, 'VALIDATION', 'date must be a real date that looks like 2026-12-01.');
-  }
-  const days = readDays(query.days);
+// The contract (shared/contracts.ts) has checked the query: `date` is a real date and `days` a whole number from 1 to 31.
+async function availability(doctor: DoctorHours, query: AvailabilityQuery, actor: Pick<IUser, 'role'>) {
+  const date = query.date ?? todayInClinic();
+  const days = query.days === undefined ? 1 : Number(query.days);
 
   const result = [];
   for (let i = 0; i < days; i += 1) {

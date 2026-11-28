@@ -8,8 +8,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
 import type { Doctor, Slot, User } from '../../core/models';
-
-const PATIENT_WINDOW_DAYS = 30;
+import { PATIENT_WINDOW_DAYS, bookBody, check } from '../../../../../shared/contracts';
 
 function clinicToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -171,16 +170,22 @@ export class BookComponent implements OnInit {
     const d = this.doctor();
     const s = this.slot();
     if (!d || !s) return;
+    // The same contract the API checks with (shared/contracts.ts), so a bad booking is stopped here with the same message.
+    const checked = check(bookBody, {
+      doctorId: d._id,
+      date: this.date,
+      time: s.time,
+      reason: this.reason,
+      patientId: this.auth.isStaff() && this.patientId ? this.patientId : undefined,
+    });
+    if (checked.error !== undefined) {
+      this.error.set(checked.error);
+      return;
+    }
     this.saving.set(true);
     this.error.set('');
     this.api
-      .book({
-        doctorId: d._id,
-        date: this.date,
-        time: s.time,
-        reason: this.reason,
-        patientId: this.auth.isStaff() ? this.patientId : undefined,
-      })
+      .book(checked.data)
       .subscribe({
         next: () => this.router.navigate(['/appointments']),
         error: (err) => {

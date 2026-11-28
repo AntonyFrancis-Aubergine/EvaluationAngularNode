@@ -1,0 +1,13 @@
+{
+  "name": "clinicslot-shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The request contracts shared by the API and the Angular app (see contracts.ts and D-023)",
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "lint": "../backend/node_modules/.bin/eslint -c ../backend/eslint.config.js ."
+  }
+}

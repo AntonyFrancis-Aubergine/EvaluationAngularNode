@@ -1,6 +1,8 @@
 import express from 'express';
 import { asyncHandler } from '../errors.ts';
 import { authenticate } from '../middleware/auth.ts';
+import { parse } from '../validation.ts';
+import { bookBody, reasonBody } from '../../../shared/contracts.ts';
 import * as service from '../services/appointments.ts';
 
 const router = express.Router();
@@ -16,7 +18,7 @@ router.get(
 router.post(
   '/',
   asyncHandler(async (req, res) => {
-    res.status(201).json(await service.createAppointment(req.user, req.body || {}));
+    res.status(201).json(await service.createAppointment(req.user, parse(bookBody, req.body ?? {})));
   }),
 );
 
@@ -30,14 +32,14 @@ router.get(
 router.patch(
   '/:id',
   asyncHandler<{ id: string }>(async (req, res) => {
-    res.json(await service.updateReason(req.user, req.params.id, req.body || {}));
+    res.json(await service.updateReason(req.user, req.params.id, parse(reasonBody, req.body ?? {})));
   }),
 );
 
 router.post(
   '/:id/cancel',
   asyncHandler<{ id: string }>(async (req, res) => {
-    res.json(await service.cancelAppointment(req.user, req.params.id, req.body || {}));
+    res.json(await service.cancelAppointment(req.user, req.params.id, parse(reasonBody, req.body ?? {})));
   }),
 );
 

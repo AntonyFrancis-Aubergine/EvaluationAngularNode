@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "eslint src",
-    "check": "npm run lint && ng test --watch=false && ng build"
+    "check": "npm run lint && ng test --watch=false && ng build",
+    "postinstall": "npm --prefix ../shared install --no-audit --no-fund"
   },
   "private": true,
   "dependencies": {

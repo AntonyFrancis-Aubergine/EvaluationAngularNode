@@ -184,6 +184,12 @@ The assignment asks for every assumption or judgement call (especially where the
 **Evidence:** cancelling a started appointment "frees" a slot in the past, which Part B's waitlist would then try to fill and notify someone about. Nothing in the app ever marks an appointment `completed`, so a started one simply stays `booked`.
 **Revisit when:** the front desk needs to cancel a no-show after the start time (then allow staff only, and do not offer the slot to the waitlist).
 
+### D-023 One shared folder of Zod contracts for the API and the Angular app (2026-11-28)
+**Options:** hand-written checks in each app · Zod in the backend only · a `shared/` folder with Zod used by both apps. For the build of Zod: the full `zod` · `zod/mini`. For installing `shared/`: npm workspaces · its own `npm install` run by each app's `postinstall`.
+**Chose:** `shared/contracts.ts` with `zod/mini`, installed by each app's `postinstall` — Part B adds three features with their own request shapes, and one definition means the API and the UI cannot drift apart; the Angular app now stops a bad booking or cancel reason with the same message the API would give. Tried first on a throwaway copy: Node runs it, Angular builds it, no config change.
+**Rejected:** the full `zod`, because it adds about 430 kB (74 kB gzipped) to the Angular bundle against about 15 kB for `zod/mini`; backend only, because the shapes would be written twice and drift; workspaces, because they change the install steps and lockfiles for everyone who runs the README; several contract files, because they could not import each other (Node needs `.ts` in the path, Angular does not accept it).
+**Revisit when:** the contracts outgrow one file or a third app appears (then workspaces), or a reviewer's setup skips the `postinstall` (the README says `shared/` installs by itself).
+
 ## With more time
 To be filled in at the end of the work.
 
