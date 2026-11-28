@@ -60,6 +60,18 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** removing it now, because this task must not change code that works; it can be done later with its own test run.
 **Consequence / revisit when:** Express 5 upgrade needed no code changes. I sent 25 requests through the real app on both Express 4 and Express 5 (health, auth, doctors, availability, booking, listing with filters, edit, cancel, plus failures: no body, malformed JSON, bad ids, repeated query keys). Every status and response shape was identical. Revisit `asyncHandler` after the fixes and features.
 
+### D-008 Mongoose 9: run Jest with `--experimental-vm-modules` (2026-11-28)
+**Options:** add `runtimeAdapters: { os }` to the client options in `db.js` · run Jest with `node --experimental-vm-modules` · do the Vitest step before this upgrade
+**Chose:** the Jest flag in the `test` script — after the upgrade all 14 tests failed with "Missing required sub-document 'driver' in the client metadata document". The MongoDB driver 7.9 loads its `os` adapter with a dynamic `import()`, which Jest refuses without that flag; the driver hides the error and sends empty metadata, and the server rejects it. The flag changes no source file and no test.
+**Rejected:** the `db.js` option, because it changes production code to suit a test tool that is being replaced; doing Vitest first, because it breaks the agreed order.
+**Consequence / revisit when:** `npm test` prints an experimental-warning, and `npx jest` on its own can no longer connect, so always use `npm test`. The flag goes away with the Jest to Vitest step. One visible change from the upgrade: for an over-long value, Mongoose 9's validation message shortens the echoed value (`` `xxxx...`, length 101``); status and error code are unchanged.
+
+### D-009 Keep MongoDB with the replica set (2026-11-28)
+**Options:** keep MongoDB as a replica set · move to a relational database · add a second store next to MongoDB
+**Chose:** keep MongoDB — transactions are required (booking, reschedule and waitlist promotion must succeed or fail together), and the replica set provides them. A transaction on Mongoose 9 was checked and works.
+**Rejected:** a relational database or a second store, because nothing in the brief needs one and it would mean rewriting every model and query.
+**Consequence / revisit when:** I would change the database, or add a second store, only if a requirement strongly demanded it, for example relational reporting. Checked against the local MongoDB 9.0.8; the `docker-compose.yml` pins `mongo:7`, which was not run here (Docker is not installed on this machine).
+
 ## With more time
 To be filled in at the end of the work.
 

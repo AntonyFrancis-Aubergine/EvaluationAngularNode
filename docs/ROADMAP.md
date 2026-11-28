@@ -66,6 +66,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 - Booking reads, checks in JavaScript, then writes, so two parallel requests can take the same slot or exceed the 3-appointment limit → `backend/src/services/appointments.js:86-110`.
 - Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.js:15`.
 - `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.js:69-70` (seen during the Express 5 check; same result on Express 4).
+- `PATCH /api/users/me` with an email that another user already has returns 500 "Something went wrong" instead of a 400 or 409, because the unique-index error is not mapped in the error handler → `backend/src/middleware/error.js:10-23`, triggered at `backend/src/routes/users.js:13` (seen during the Mongoose 9 check; same result on Mongoose 8).
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
 
 ## Retros

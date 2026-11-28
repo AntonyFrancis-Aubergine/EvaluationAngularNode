@@ -6,7 +6,7 @@ ClinicSlot is the appointment system for a small outpatient clinic. Patients boo
 
 | App | Stack | Dev | Check (must pass before a task is done) | Production build |
 |---|---|---|---|---|
-| `backend/` | Node 20+, Express 5.3 (CommonJS, plain JS), Mongoose 8, Jest 29 + Supertest, MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test`) | none |
+| `backend/` | Node 20+, Express 5.3 (CommonJS, plain JS), Mongoose 9.13, Jest 29 + Supertest (run through `npm test`, which passes Node's `--experimental-vm-modules`; see D-008), MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test`) | none |
 | `frontend/` | Angular 22.3 (standalone, zone.js), RxJS 7.8, Karma + Jasmine | `npm start` (port 4200) | `npm run check` (created in M1-T0; until then `npm run build`) | `npm run build` |
 
 Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.example backend/.env`, `npm run seed` in `backend/`. Backend tests need MongoDB running and use the separate `clinicslot_test` database.
