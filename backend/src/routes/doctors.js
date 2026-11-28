@@ -1,7 +1,7 @@
 import express from 'express';
 import Doctor from '../models/Doctor.ts';
 import { HttpError, asyncHandler } from '../errors.js';
-import { authenticate } from '../middleware/auth.js';
+import { authenticate } from '../middleware/auth.ts';
 import { availability } from '../services/availability.ts';
 
 const router = express.Router();

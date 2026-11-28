@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import config from './config.js';
-import { notFound, errorHandler } from './middleware/error.js';
+import { notFound, errorHandler } from './middleware/error.ts';
 import authRoutes from './routes/auth.js';
 import usersRoutes from './routes/users.js';
 import doctorsRoutes from './routes/doctors.js';

@@ -1,12 +1,14 @@
+import type { NextFunction, Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { HttpError } from '../errors.js';
 
-export function notFound(req, res) {
+export function notFound(req: Request, res: Response) {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });
 }
 
+// body-parser errors carry a `type`, such as 'entity.parse.failed'
 // eslint-disable-next-line no-unused-vars
-export function errorHandler(err, req, res, next) {
+export function errorHandler(err: Error & { type?: string }, req: Request, res: Response, next: NextFunction) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message } });
   }
