@@ -53,6 +53,7 @@ function clinicToday(): string {
       <section class="panel">
         <div class="field date">
           <label for="date">Date</label>
+          <!-- FIXME(rule 6): no max, so a patient can pick a date beyond the 30-day booking window -->
           <input id="date" type="date" [min]="today" [(ngModel)]="date" (ngModelChange)="loadSlots()" />
         </div>
         <p class="hint">Times are clinic time (India Standard Time).</p>

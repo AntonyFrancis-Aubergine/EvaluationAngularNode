@@ -35,4 +35,39 @@ describe('BookComponent', () => {
     expect(page.textContent).toContain('Times are clinic time');
     expect(page.querySelector('button.slot')!.textContent!.trim()).toBe('10:00');
   });
+
+  // Business rule 6: a patient cannot book more than 30 days ahead, so the date picker stops there (clinic days).
+  const clinicDayPlus30 = () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const day = new Date(`${today}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + 30);
+    return day.toISOString().slice(0, 10);
+  };
+  const openWithDoctor = async (role: string) => {
+    localStorage.setItem(
+      'clinicslot.user',
+      JSON.stringify({ _id: 'u1', name: 'Test', email: 'u@clinic.test', role, timezone: 'Asia/Kolkata' }),
+    );
+    const fixture = TestBed.createComponent(BookComponent);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentInstance.pickDoctor(doctor);
+    http
+      .expectOne((r) => r.url === `${environment.apiUrl}/doctors/d1/availability`)
+      .flush([{ date: '2030-01-01', slots: [] }]);
+    await fixture.whenStable();
+    return fixture.nativeElement.querySelector('#date') as HTMLInputElement;
+  };
+
+  it('stops a patient from picking a date more than 30 days ahead', async () => {
+    const input = await openWithDoctor('patient');
+
+    expect(input.max).toBe(clinicDayPlus30());
+  });
+
+  // Guard: staff have no limit, so their picker has no maximum (passed before the fix too).
+  it('lets staff pick any later date', async () => {
+    const input = await openWithDoctor('receptionist');
+
+    expect(input.max).toBe('');
+  });
 });

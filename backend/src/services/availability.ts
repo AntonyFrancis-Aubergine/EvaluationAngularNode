@@ -33,6 +33,7 @@ async function dayAvailability(doctor: DoctorHours, date: string) {
     slots.push({
       time,
       startsAt: startsAt.toISOString(),
+      // FIXME(rule 6): ignores the 30-day booking window, so patients are shown slots that booking always refuses
       available: !taken && startsAt > now,
     });
   }

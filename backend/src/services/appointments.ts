@@ -96,6 +96,7 @@ async function createAppointment(actor: Actor, body: AppointmentBody) {
   const endsAt = new Date(startsAt.getTime() + doctor.slotMinutes * 60 * 1000);
   validateSlot(doctor, startsAt, endsAt);
 
+  // FIXME(rule 6): measures 30 x 24 hours from this moment, not 30 days, so the last bookable minute moves through the day
   if (actor.role === 'patient' && startsAt.getTime() - Date.now() > PATIENT_WINDOW_DAYS * DAY_MS) {
     throw new HttpError(
       400,
