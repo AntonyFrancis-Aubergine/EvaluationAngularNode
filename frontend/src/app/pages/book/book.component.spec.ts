@@ -70,4 +70,20 @@ describe('BookComponent', () => {
 
     expect(input.max).toBe('');
   });
+
+  // The Angular app checks a booking with the same contract as the API (shared/contracts.ts) before it sends anything.
+  it('does not send a booking whose date is empty, and says why', async () => {
+    const fixture = TestBed.createComponent(BookComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const component = fixture.componentInstance;
+    component.doctor.set({ ...doctor, _id: '64b64b64b64b64b64b64b64b' }); // a real-looking id, as the API sends
+    component.slot.set({ time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: true });
+    component.date = '';
+
+    component.book();
+    await fixture.whenStable();
+
+    http.expectNone((r) => r.method === 'POST' && r.url === `${environment.apiUrl}/appointments`);
+    expect(component.error()).toContain('date');
+  });
 });

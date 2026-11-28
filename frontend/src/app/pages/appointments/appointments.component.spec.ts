@@ -76,4 +76,21 @@ describe('AppointmentsComponent', () => {
 
     expect(fixture.nativeElement.querySelector('tbody td').textContent).toMatch(expected);
   });
+
+  it('does not send a cancel reason longer than 500 characters, and says why', async () => {
+    const fixture = TestBed.createComponent(AppointmentsComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const page: HTMLElement = fixture.nativeElement;
+    await fixture.whenStable();
+    http.expectOne(`${environment.apiUrl}/appointments`).flush([booked]);
+    await fixture.whenStable();
+
+    fixture.componentInstance.startCancel(booked);
+    fixture.componentInstance.cancelReason = 'a'.repeat(501);
+    fixture.componentInstance.confirmCancel(booked);
+    await fixture.whenStable();
+
+    http.expectNone(`${environment.apiUrl}/appointments/a1/cancel`);
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('reason');
+  });
 });
