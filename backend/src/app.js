@@ -2,10 +2,10 @@ import express from 'express';
 import cors from 'cors';
 import config from './config.js';
 import { notFound, errorHandler } from './middleware/error.ts';
-import authRoutes from './routes/auth.js';
-import usersRoutes from './routes/users.js';
-import doctorsRoutes from './routes/doctors.js';
-import appointmentsRoutes from './routes/appointments.js';
+import authRoutes from './routes/auth.ts';
+import usersRoutes from './routes/users.ts';
+import doctorsRoutes from './routes/doctors.ts';
+import appointmentsRoutes from './routes/appointments.ts';
 
 export function createApp() {
   const app = express();

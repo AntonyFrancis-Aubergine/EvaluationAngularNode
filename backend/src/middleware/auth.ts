@@ -4,7 +4,7 @@ import type { Types } from 'mongoose';
 import config from '../config.js';
 import User from '../models/User.ts';
 import type { Role } from '../models/User.ts';
-import { HttpError } from '../errors.js';
+import { HttpError } from '../errors.ts';
 
 export function signToken(user: { _id: Types.ObjectId; role: Role }) {
   return jwt.sign({ sub: String(user._id), role: user.role }, config.jwtSecret, { expiresIn: '2h' });

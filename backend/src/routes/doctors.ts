@@ -1,6 +1,6 @@
 import express from 'express';
 import Doctor from '../models/Doctor.ts';
-import { HttpError, asyncHandler } from '../errors.js';
+import { HttpError, asyncHandler } from '../errors.ts';
 import { authenticate } from '../middleware/auth.ts';
 import { availability } from '../services/availability.ts';
 
@@ -11,8 +11,9 @@ router.get(
   authenticate,
   asyncHandler(async (req, res) => {
     const { q } = req.query;
-    const filter = { active: true };
-    if (q) filter.name = new RegExp(q, 'i');
+    const filter: { active: boolean; name?: RegExp } = { active: true };
+    // the query value is expected to be text; checking that is the doctor-search item in the ROADMAP backlog
+    if (q) filter.name = new RegExp(q as string, 'i');
     const doctors = await Doctor.find(filter).sort({ name: 1 });
     res.json(doctors);
   }),

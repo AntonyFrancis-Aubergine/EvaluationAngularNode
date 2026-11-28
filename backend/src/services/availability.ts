@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import type { IUser } from '../models/User.ts';
-import { HttpError } from '../errors.js';
+import { HttpError } from '../errors.ts';
 import { DATE_RE, toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
 
 type DoctorHours = Pick<IDoctor, 'workStart' | 'workEnd' | 'slotMinutes'> & { _id: Types.ObjectId };

@@ -1,6 +1,6 @@
 import express from 'express';
 import User from '../models/User.ts';
-import { asyncHandler } from '../errors.js';
+import { asyncHandler } from '../errors.ts';
 import { authenticate, requireRole } from '../middleware/auth.ts';
 
 const router = express.Router();

@@ -1,5 +1,5 @@
 import express from 'express';
-import { asyncHandler } from '../errors.js';
+import { asyncHandler } from '../errors.ts';
 import { authenticate } from '../middleware/auth.ts';
 import * as service from '../services/appointments.ts';
 
@@ -22,21 +22,21 @@ router.post(
 
 router.get(
   '/:id',
-  asyncHandler(async (req, res) => {
+  asyncHandler<{ id: string }>(async (req, res) => {
     res.json(await service.getAppointment(req.user, req.params.id));
   }),
 );
 
 router.patch(
   '/:id',
-  asyncHandler(async (req, res) => {
+  asyncHandler<{ id: string }>(async (req, res) => {
     res.json(await service.updateReason(req.user, req.params.id, req.body || {}));
   }),
 );
 
 router.post(
   '/:id/cancel',
-  asyncHandler(async (req, res) => {
+  asyncHandler<{ id: string }>(async (req, res) => {
     res.json(await service.cancelAppointment(req.user, req.params.id, req.body || {}));
   }),
 );

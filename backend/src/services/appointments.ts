@@ -5,7 +5,7 @@ import Doctor from '../models/Doctor.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
-import { HttpError } from '../errors.js';
+import { HttpError } from '../errors.ts';
 import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;

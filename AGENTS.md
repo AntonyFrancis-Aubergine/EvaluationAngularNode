@@ -6,7 +6,7 @@ ClinicSlot is the appointment system for a small outpatient clinic. Patients boo
 
 | App | Stack | Dev | Check (must pass before a task is done) | Production build |
 |---|---|---|---|---|
-| `backend/` | Node 20+, Express 5.3 (ES modules; converting to TypeScript, models, services and middleware done; Node runs `.ts` files directly, see D-014), Mongoose 9.13, Vitest + Supertest, MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test` and `npx tsc --noEmit`) | none |
+| `backend/` | Node 20+, Express 5.3 (ES modules; converting to TypeScript, models, services, middleware and routes done; Node runs `.ts` files directly, see D-014), Mongoose 9.13, Vitest + Supertest, MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test` and `npx tsc --noEmit`) | none |
 | `frontend/` | Angular 22.3 (standalone, zoneless), RxJS 7.8, Vitest + jsdom via `ng test` | `npm start` (port 4200) | `npm run check` (created in M1-T0; until then `npm run build` and `npx ng test --watch=false`) | `npm run build` |
 
 Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.example backend/.env`, `npm run seed` in `backend/`. Backend tests need MongoDB running and use the separate `clinicslot_test` database.
@@ -36,7 +36,7 @@ One file per purpose. Skills read these paths; never create a second file for th
 | README | `README.md` | assignment email | Update only if setup changed. |
 
 ## Conventions
-- **Backend layers:** `routes/<entity>.js` stays thin (path, middleware, `asyncHandler`, one service call). Rules, validation and data access go in `services/<entity>.js`. Mongoose models are `models/<Entity>.js` (PascalCase). Imports use explicit file extensions: `.ts` for files already converted to TypeScript (the models, services and middleware so far), `.js` for the rest until they are converted (D-014). Models, routers and `config` are default exports, and everything else is a named export.
+- **Backend layers:** `routes/<entity>.js` stays thin (path, middleware, `asyncHandler`, one service call). Rules, validation and data access go in `services/<entity>.js`. Mongoose models are `models/<Entity>.js` (PascalCase). Imports use explicit file extensions: `.ts` for files already converted to TypeScript (the models, services, middleware, routes and `errors` so far), `.js` for the rest until they are converted (D-014). Models, routers and `config` are default exports, and everything else is a named export.
 - **Errors:** services throw `HttpError(status, code, message)` from `errors.js`. The global handler returns `{ "error": { "code", "message" } }`. Never change this shape and never send other error bodies.
 - **Backend tests:** Vitest + Supertest in `backend/tests/<area>.test.js` (`describe`, `test` and `expect` are globals; files run one at a time because they share one database; see `backend/vitest.config.mjs`), using `tests/helpers.js` (`reset()` seeds fresh users and a doctor before each test; real MongoDB).
 - **Frontend tests:** `*.spec.ts` next to the file they test, using Vitest with TestBed (`describe`, `it` and `expect` are globals; the DOM comes from jsdom). Run once with `npx ng test --watch=false`.
