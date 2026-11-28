@@ -55,7 +55,7 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 | `GET /api/health` | anyone | `{ "ok": true }` |
 | `POST /api/auth/login` | anyone | `{ email, password }` returns `{ token, user }` |
 | `GET /api/auth/me` | logged in | the current user |
-| `PATCH /api/users/me` | logged in | update the current user |
+| `PATCH /api/users/me` | logged in | update your own `name`, `email` and `timezone` (checked; anything else is ignored). A duplicate email gives 409 `EMAIL_TAKEN`. |
 | `GET /api/users/patients` | staff | patients, to pick one when booking for them |
 | `GET /api/doctors?q=` | logged in | active doctors, optionally filtered by name |
 | `GET /api/doctors/:id/availability?date=YYYY-MM-DD&days=N` | logged in | the doctor's slots for one or more days. A slot is `time`, `startsAt` and `available`, never who booked it or why. For a patient, `available` is also `false` beyond 30 days ahead (rule 6). |

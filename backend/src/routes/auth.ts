@@ -5,6 +5,7 @@ import { signToken, authenticate } from '../middleware/auth.ts';
 
 const router = express.Router();
 
+// public
 router.post(
   '/login',
   asyncHandler(async (req, res) => {

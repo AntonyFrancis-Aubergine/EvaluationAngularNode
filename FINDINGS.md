@@ -99,3 +99,24 @@ Defects found and fixed in Part A, one entry per defect, newest at the bottom. L
 - Fix: for patients, a slot beyond the window comes back `available: false` (staff unchanged), using the same `isWithinBookingWindow` as booking, and a patient's date picker stops at today + 30 clinic days (see A-004).
 - Verified by: `backend/tests/window.test.js › "free slots for a patient are not available beyond day 30"` (failed before the fix: `expected false to be true`) and `frontend/src/app/pages/book/book.component.spec.ts › "stops a patient from picking a date more than 30 days ahead"` (failed: `expected '' to be '2026-12-28'`). The guards `› "free slots for staff stay available beyond day 30, and for a patient on day 30"` and `› "lets staff pick any later date"` passed before and after.
 - Existing data: none affected.
+
+### Any patient can make themselves an admin
+- Symptom: a logged-in patient who sends `PATCH /api/users/me` with `{"role": "admin"}` gets a 200 and is an admin from then on. Asha did exactly that, and `GET /api/appointments` then returned another patient's appointment with its private reason. The same body can also overwrite the user's own `_id` and `passwordHash`. This breaks business rule 1 (roles) and undoes rule 7 (privacy).
+- Root cause: the route in `backend/src/routes/users.ts:13` runs `Object.assign(req.user, req.body)`, copying every field of the request onto the user and saving it, with no list of allowed fields.
+- Fix: the update moves to `updateProfile` in `backend/src/services/users.ts`, which copies only `name`, `email` and `timezone`, each checked first; everything else in the body is ignored (see A-005).
+- Verified by: `backend/tests/profile.test.js › "a patient cannot make themselves an admin by sending a role"` (failed: `expected 'admin' to be 'patient'`) and `› "a user cannot overwrite their password hash or their id"` (failed: the response carried another user's `_id`). Both pass after the fix. The guard `› "a patient can change their own name and time zone"` passed before and after.
+- Existing data: a user who used this hole keeps the role they gave themselves. A read-only check of the development database found 5 users, all with the expected roles and a bcrypt hash. Elsewhere, list users whose role is not the one the clinic gave them and reset it, and reset the password of anyone whose `passwordHash` is not a bcrypt hash.
+
+### Expired login tokens are still accepted
+- Symptom: a login token keeps working after its 2-hour lifetime, so a leaked or stolen token never stops working. A token signed to expire 60 seconds ago still got a 200 from `GET /api/auth/me`. This breaks business rule 1's idea of who is logged in, and the frontend never gets the 401 that would log the user out.
+- Root cause: `authenticate` in `backend/src/middleware/auth.ts:22` verifies the token with `{ ignoreExpiration: true }`, so the expiry set in `signToken` is never checked.
+- Fix: the option is removed, and an expired token gets a 401 `UNAUTHENTICATED` with the message "Your session has expired. Log in again."
+- Verified by: `backend/tests/auth.test.js › "an expired token is refused with 401"`, which failed before the fix (`expected 200 to be 401`) and passes after it. The guards `› "a fresh token is accepted"` and `› "a token signed with another secret is refused with 401"` passed before and after.
+- Existing data: none affected. Tokens already issued keep their original 2-hour limit and now stop working when it passes.
+
+### A duplicate email gives a 500, and any time zone is accepted
+- Symptom: changing your email to one another user already has returns 500 "Something went wrong" instead of a clear message, and a time zone such as `Mars/Phobos` is saved, after which the appointments page breaks for that user because the time cannot be formatted. This is in the same endpoint as the entry above and concerns rule 3, which shows times in the profile time zone.
+- Root cause: the update in `backend/src/routes/users.ts:13` stores the values unchecked, and the unique-index error for the email is not handled in `backend/src/middleware/error.ts:12-27`, so it falls through to the 500.
+- Fix: `updateProfile` checks the email and the time zone (400 `VALIDATION`) and returns a duplicate email as 409 `EMAIL_TAKEN`.
+- Verified by: `backend/tests/profile.test.js › "an email that another user already has is refused with 409"` (failed: `expected 500 to be 409`) and `› "an unknown time zone is refused with 400"` (failed: `expected 200 to be 400`). Both pass after the fix; the guard `› "an empty name is refused with 400"` passed before and after.
+- Existing data: a user who already saved an invalid time zone would still break the formatter. A read-only check of the development database found all 5 time zones valid. Elsewhere, reset any that `Intl.DateTimeFormat` rejects to `Asia/Kolkata`.

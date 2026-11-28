@@ -17,11 +17,13 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
   let payload: jwt.JwtPayload;
   try {
-    // FIXME(rule 1): ignoreExpiration means the 2-hour expiry is never enforced, so a leaked token works forever
     // verify() is typed as string | JwtPayload; the tokens signed above always carry an object
-    payload = jwt.verify(token, config.jwtSecret, { ignoreExpiration: true }) as jwt.JwtPayload;
-  } catch {
-    return next(new HttpError(401, 'UNAUTHENTICATED', 'Your session is invalid. Log in again.'));
+    payload = jwt.verify(token, config.jwtSecret) as jwt.JwtPayload;
+  } catch (err) {
+    const expired = err instanceof jwt.TokenExpiredError;
+    return next(
+      new HttpError(401, 'UNAUTHENTICATED', expired ? 'Your session has expired. Log in again.' : 'Your session is invalid. Log in again.'),
+    );
   }
 
   try {

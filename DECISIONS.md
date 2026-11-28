@@ -150,7 +150,7 @@ The assignment asks for every assumption or judgement call (especially where the
 **Options:** server: a fixed `+05:30` offset · convert from `CLINIC_TZ` with `Intl` · a date library (Luxon, date-fns-tz). Frontend: Angular's date pipe with an offset · a formatter on `Intl` with the profile zone · a date library.
 **Chose:** server: a fixed `+05:30` offset, because the clinic is fixed at Asia/Kolkata and India has no daylight saving. Frontend: `Intl` with the profile zone, because the date pipe cannot take zone names like `Europe/London`.
 **Rejected:** the generic `Intl` conversion on the server (more than this project needs) and a library (a new dependency); on the frontend, the date pipe (offsets only) and a library (a new dependency for a ten-line helper).
-**Revisit when:** the clinic moves to a zone with daylight saving, or `CLINIC_TZ` really changes (then `toInstant` and `clinicParts` must follow it together); or a profile zone is validated on `PATCH /users/me` (today any string is accepted, and an unknown zone makes the formatter throw, see the ROADMAP rule 1 item).
+**Revisit when:** the clinic moves to a zone with daylight saving, or `CLINIC_TZ` really changes (then `toInstant` and `clinicParts` must follow it together).
 
 ### D-021 Keep `.js` entry points for the stable surface the brief names (2026-11-28)
 **Options:** leave only the `.ts` files (D-014) · one-line `.js` re-exports of the paths the brief and the original tests use · rename the source back to `.js`
@@ -168,6 +168,11 @@ The assignment asks for every assumption or judgement call (especially where the
 **Assumption:** a patient can book any slot whose clinic date is up to today + 30, at any time of day; staff have no limit. The brief only says "30 days ahead".
 **Evidence:** the other reading, exactly 30 x 24 hours from the moment of the request, makes day 30 bookable in the evening but not in the morning (the old check did that), so the same patient gets different answers for the same slot. A date is what users and tests can reason about, and it matches how the booking screen works (a date, then a time).
 **Revisit when:** reviewers say the window is meant in hours from the request. The check is the single function `isWithinBookingWindow` in `services/appointments.ts`, used by booking and by the free-slots list.
+
+### A-005 A user may change only name, email and time zone; other fields are ignored (2026-11-28)
+**Assumption:** `PATCH /api/users/me` updates only `name`, `email` and `timezone`, each checked before it is stored. Anything else in the body (`role`, `passwordHash`, `_id`, timestamps) is ignored, not rejected, so a client that sends the whole user back still works.
+**Evidence:** the brief only says "update the current user", and the `AGENTS.md` judgment rule says the server owns the role, ids and timestamps and a body is never copied onto a document. A duplicate email is answered with 409 `EMAIL_TAKEN`.
+**Revisit when:** reviewers expect an unknown field to be a 400, or a user must be able to change something else (for example a phone number).
 
 ## With more time
 To be filled in at the end of the work.

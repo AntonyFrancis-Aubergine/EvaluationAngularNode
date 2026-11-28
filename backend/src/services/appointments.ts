@@ -6,7 +6,7 @@ import Doctor from '../models/Doctor.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
-import { HttpError } from '../errors.ts';
+import { HttpError, isDuplicateKeyError } from '../errors.ts';
 import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
@@ -121,8 +121,6 @@ interface Booking {
   endsAt: Date;
   reason: string;
 }
-
-const isDuplicateKeyError = (err: unknown) => typeof err === 'object' && err !== null && 'code' in err && err.code === 11000;
 
 // The one guarded write every booking goes through, so rules 5 and 8 hold for simultaneous requests (D-022).
 // - Writing the patient's own record first makes two bookings for the same patient conflict, so one is retried
