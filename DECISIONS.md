@@ -54,6 +54,12 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** adopting the new defaults, because that changes change detection and the HTTP backend for the whole app, which is a behaviour change with no frontend tests to catch it; removing the opt-outs by hand, for the same reason.
 **Consequence / revisit when:** the 4 components and `app.config.ts` carry these lines on purpose. `istanbul-lib-instrument` is only needed for Karma, so it goes away with the Karma to Vitest step. Revisit the opt-outs after the fixes and features, if time allows.
 
+### D-007 Keep `asyncHandler` after the Express 5 upgrade (2026-11-28)
+**Options:** keep `asyncHandler` on every route · remove it, since Express 5 forwards rejected promises itself
+**Chose:** keep it — it is harmless on Express 5, and removing it touches every route file, which is a refactor and not a migration step.
+**Rejected:** removing it now, because this task must not change code that works; it can be done later with its own test run.
+**Consequence / revisit when:** Express 5 upgrade needed no code changes. I sent 25 requests through the real app on both Express 4 and Express 5 (health, auth, doctors, availability, booking, listing with filters, edit, cancel, plus failures: no body, malformed JSON, bad ids, repeated query keys). Every status and response shape was identical. Revisit `asyncHandler` after the fixes and features.
+
 ## With more time
 To be filled in at the end of the work.
 

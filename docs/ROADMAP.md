@@ -65,6 +65,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 - `GET /api/appointments` returns full patient user documents (including `passwordHash`) and makes two extra queries per appointment, with no pagination → `backend/src/services/appointments.js:119-124`.
 - Booking reads, checks in JavaScript, then writes, so two parallel requests can take the same slot or exceed the 3-appointment limit → `backend/src/services/appointments.js:86-110`.
 - Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.js:15`.
+- `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.js:69-70` (seen during the Express 5 check; same result on Express 4).
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
 
 ## Retros
