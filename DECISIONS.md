@@ -42,7 +42,7 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** jumping straight to the latest, because `ng update` supports one major at a time; a rewrite, because it would not preserve behaviour and cannot be reviewed as a diff.
 **Consequence / revisit when:** the optional migrations (new application builder, control-flow syntax, router signal) are skipped because nothing breaks without them and they rewrite code. The Angular 20 step only added generator defaults to `angular.json` (keeping the existing `.component` and `.service` file naming). Revisit if a later step needs the optional builder migration.
 
-### D-005 Keep zone.js; do not go zoneless (2026-11-28)
+### D-005 Keep zone.js; do not go zoneless (2026-11-28) — superseded by D-011
 **Options:** keep zone.js · move to zoneless change detection
 **Chose:** keep zone.js (0.15.1; Angular 22 accepts 0.15 or 0.16) — zoneless is a separate migration with no benefit for this brief.
 **Rejected:** zoneless, because it changes how change detection works across the app, which is a behaviour risk during a migration that must preserve behaviour.
@@ -77,6 +77,12 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Chose:** Vitest with `@angular/build:unit-test` and TestBed, with jsdom as the DOM — Karma is deprecated and Angular's tooling is moving to Vitest. Because of limited time I chose not to go deep into writing tests with a new library. Instead I read tests written in Vitest with TestBed, which I can understand and explain faster. I cannot yet write them from scratch, and I say so honestly.
 **Rejected:** staying on Karma, because it is deprecated; Jest, because Angular's own builder supports Vitest and keeps TestBed unchanged.
 **Consequence / revisit when:** the project had no frontend specs, so there was nothing to port. I added one small TestBed spec (`app.component.spec.ts`, 2 tests) only to prove the runner, TestBed and zone.js work, and checked that it fails when an assertion is wrong. The step also needed the optional `@angular/build` builder migration that `D-004` said to revisit, jsdom as the DOM (the builder asks for jsdom or happy-dom), and removing Karma, Jasmine and `istanbul-lib-instrument`. Revisit browser-based tests only if a test needs a real browser.
+
+### D-011 Go zoneless, right after the Vitest step (2026-11-28)
+**Options:** stay on zone.js · go zoneless now, with tests in place · go zoneless at the end
+**Chose:** zoneless now — the code was already written for it: everything that changes after HTTP, timer or router work is a signal, and the plain fields (`date`, `reason`, `patientId`, `cancelReason`) only change from user events through `ngModel`. Three small edits: `provideZonelessChangeDetection()` in `app.config.ts`, the zone.js polyfills removed from `angular.json` (build and testing), and the `zone.js` dependency removed. This replaces `D-005`, which was written for the version upgrades and decided to revisit zoneless right after step 3.
+**Rejected:** staying on zone.js, because the code already fits zoneless and it removes a dependency and a polyfill (the initial bundle went from 322 kB to 284 kB); waiting until the end, because every fix and feature would then be built on one change-detection model and moved to another.
+**Consequence / revisit when:** anything shown in a template that changes after async work must be a signal (rule added to `AGENTS.md`). Two specs back this: `app.config.spec.ts` uses the real app providers and fails with zone.js (checked before the change), and `appointments.component.spec.ts` types a cancel reason through `ngModel` and checks it is sent (checked: it fails if the reason is not typed). Both were written by Claude Code and reviewed by me. A real-browser click-through is still the final check. Revisit if a library that needs zone.js is added.
 
 ## With more time
 To be filled in at the end of the work.

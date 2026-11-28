@@ -7,7 +7,7 @@ ClinicSlot is the appointment system for a small outpatient clinic. Patients boo
 | App | Stack | Dev | Check (must pass before a task is done) | Production build |
 |---|---|---|---|---|
 | `backend/` | Node 20+, Express 5.3 (CommonJS, plain JS), Mongoose 9.13, Jest 29 + Supertest (run through `npm test`, which passes Node's `--experimental-vm-modules`; see D-008), MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test`) | none |
-| `frontend/` | Angular 22.3 (standalone, zone.js), RxJS 7.8, Vitest + jsdom via `ng test` | `npm start` (port 4200) | `npm run check` (created in M1-T0; until then `npm run build` and `npx ng test --watch=false`) | `npm run build` |
+| `frontend/` | Angular 22.3 (standalone, zoneless), RxJS 7.8, Vitest + jsdom via `ng test` | `npm start` (port 4200) | `npm run check` (created in M1-T0; until then `npm run build` and `npx ng test --watch=false`) | `npm run build` |
 
 Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.example backend/.env`, `npm run seed` in `backend/`. Backend tests need MongoDB running and use the separate `clinicslot_test` database.
 
@@ -15,7 +15,7 @@ Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.e
 
 ## How we work
 - One agent session per slice. Use `/new-task <task>` for every feature and `/bug-fix <defect>` for every defect. `/check-milestone` closes a milestone. `/commit-message` suggests the commit message; the developer runs it.
-- For Angular/Express patterns, use the `coding-rules` skill. This file holds the rules and wins on conflict. (Project overrides, temporary: zone.js stays and the app is not zoneless. Versions follow `package.json`, not the skill's Angular 22 and Express 5 assumptions.)
+- For Angular/Express patterns, use the `coding-rules` skill. This file holds the rules and wins on conflict. (Project overrides, temporary: the app is zoneless and has no zone.js (see D-011). Versions follow `package.json`, not the skill's Angular 22 and Express 5 assumptions.)
 - Tasks, decisions and other workflow files live where `## Project files` says. One file per purpose.
 - **Never tick a box without linked evidence:** a passing test, a screenshot, or command output.
 - Anything out of scope goes in the ROADMAP backlog. Don't fix it in the current slice.
@@ -57,6 +57,7 @@ One file per purpose. Skills read these paths; never create a second file for th
 - Contested writes (booking, reschedule, waitlist promotion) must be atomic: one guarded write or a transaction (the replica set supports transactions). Never read, check in JavaScript, then write.
 - Don't assume existing tests are right. Check each against the business rules before relying on it.
 - Tests must not depend on the machine's timezone or on today's date.
+- The app is zoneless: anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal. A plain field may only change from a user event, through `ngModel`.
 
 ## Invariants (must never break; each should have a test)
 1. There are three roles (patient, receptionist, admin). Receptionists and admins are staff.
