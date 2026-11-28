@@ -1,4 +1,6 @@
 import Appointment from '../src/models/Appointment.js';
+import { bookSlot } from '../src/services/appointments.js';
+import { toInstant } from '../src/services/time.js';
 import { app, request, setup, teardown, reset, tokenFor, inDays } from './helpers.js';
 
 beforeAll(setup);
@@ -58,5 +60,27 @@ describe('simultaneous bookings (rules 5 and 8)', () => {
 
     expect(statuses(responses)).toEqual([201, 400]);
     expect(await Appointment.countDocuments({ patient: people.asha._id })).toBe(3);
+  });
+
+  // The unique index only knows the same start time. Two overlapping bookings with different start times can only
+  // arise if a doctor's slot length changed, so this calls bookSlot with explicit times (D-022).
+  test('overlapping bookings with different start times cannot both succeed', async () => {
+    const overlap = (day, startsAt, endsAt, patient) =>
+      bookSlot({ doctorId: people.doctor._id, patientId: patient._id, createdBy: patient._id, startsAt, endsAt, reason: '' });
+    const at = (day, time, minutes) => [toInstant(inDays(day), time), new Date(toInstant(inDays(day), time).getTime() + minutes * 60000)];
+
+    for (const day of [3, 4, 5]) {
+      const [firstStart, firstEnd] = at(day, '10:00', 30);
+      const [secondStart, secondEnd] = at(day, '10:15', 30);
+
+      const results = await Promise.allSettled([
+        overlap(day, firstStart, firstEnd, people.asha),
+        overlap(day, secondStart, secondEnd, people.rohan),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(results.find((r) => r.status === 'rejected').reason.code).toBe('SLOT_TAKEN');
+    }
+    expect(await Appointment.countDocuments({ doctor: people.doctor._id, status: 'booked' })).toBe(3);
   });
 });

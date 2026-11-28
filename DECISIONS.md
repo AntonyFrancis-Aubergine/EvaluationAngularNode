@@ -158,6 +158,12 @@ The assignment asks for every assumption or judgement call (especially where the
 **Rejected:** `.ts` only, because tooling that imports `src/app.js` would fail (I accepted that in D-014, and it was wrong to); renaming back, because it would undo the TypeScript step for a path.
 **Revisit when:** reviewers drop in CommonJS `.js` tests: inside `"type": "module"` they fail with `require is not defined` (checked with the original tests), and fixing that would mean undoing D-013.
 
+### D-022 Rules 5 and 8: how a booking is made atomic (2026-11-28)
+**Options:** a transaction only · a unique index only · a unique index for the slot plus a transaction that first writes the patient's and the doctor's records · a stored "upcoming count" on the user · a lock on the doctor only
+**Chose:** the index plus the transaction with both writes, because each covers what the others cannot: the index makes a second booking of the same slot impossible at the database level, the patient write queues one patient's bookings so the count is never stale, and the doctor write queues one doctor's bookings so the overlap check holds for any start times, not only the same one. Taking any of the three out fails a test, and Part B's reschedule and waitlist promotion reuse `bookSlot`.
+**Rejected:** a transaction alone, because two transactions that insert different documents never conflict (all 8 got in); the index alone, because it cannot express "at most 3 per patient" and only knows the same start time; a stored count, because it goes stale as appointments start; a doctor lock without the index, because the database would stop refusing a double booking the moment a code path skipped it.
+**Revisit when:** one doctor's bookings become frequent enough that queueing them is slow, or a booking path is added that does not use `bookSlot`.
+
 ## With more time
 To be filled in at the end of the work.
 

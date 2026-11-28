@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { AppointmentStatus } from '../models/Appointment.ts';
@@ -103,34 +104,75 @@ async function createAppointment(actor: Actor, body: AppointmentBody) {
     );
   }
 
-  // FIXME(rule 5): counts every appointment the patient ever had (cancelled and past too), and the count and the insert below are separate steps, so simultaneous bookings can exceed the limit
-  const held = await Appointment.countDocuments({ patient: patientId });
-  if (held >= MAX_UPCOMING_PER_PATIENT) {
-    throw new HttpError(
-      400,
-      'LIMIT_REACHED',
-      `A patient can hold at most ${MAX_UPCOMING_PER_PATIENT} upcoming appointments.`,
-    );
+  return bookSlot({ doctorId: doctor._id, patientId, createdBy: actor._id, startsAt, endsAt, reason });
+}
+
+interface Booking {
+  doctorId: Types.ObjectId;
+  patientId: Types.ObjectId;
+  createdBy: Types.ObjectId;
+  startsAt: Date;
+  endsAt: Date;
+  reason: string;
+}
+
+const isDuplicateKeyError = (err: unknown) => typeof err === 'object' && err !== null && 'code' in err && err.code === 11000;
+
+// The one guarded write every booking goes through, so rules 5 and 8 hold for simultaneous requests (D-022).
+// - Writing the patient's own record first makes two bookings for the same patient conflict, so one is retried
+//   and its count below sees the other's appointment. Without it both would count 2 and both would insert.
+// - The unique index on (doctor, start) turns a second booking of the same slot into a duplicate-key error.
+async function bookSlot(booking: Booking) {
+  try {
+    return await mongoose.connection.transaction(async (session) => {
+      await User.updateOne({ _id: booking.patientId }, { $currentDate: { updatedAt: true } }, { session });
+
+      // Writing the doctor's record too queues up every booking for this doctor, so the overlap check below is reliable
+      // for any start times, not only the same one. The unique index stays as the backstop (gap closed in D-022).
+      await Doctor.updateOne({ _id: booking.doctorId }, { $currentDate: { updatedAt: true } }, { session });
+
+      // Upcoming means booked and not started yet: cancelled and past appointments do not count (rule 5).
+      const held = await Appointment.countDocuments({
+        patient: booking.patientId,
+        status: 'booked',
+        startsAt: { $gt: new Date() },
+      }).session(session);
+      if (held >= MAX_UPCOMING_PER_PATIENT) {
+        throw new HttpError(
+          400,
+          'LIMIT_REACHED',
+          `A patient can hold at most ${MAX_UPCOMING_PER_PATIENT} upcoming appointments.`,
+        );
+      }
+
+      // Strict overlap: an appointment that ends when another starts does not clash (rule 4)
+      const clash = await Appointment.exists({
+        doctor: booking.doctorId,
+        status: 'booked',
+        startsAt: { $lt: booking.endsAt },
+        endsAt: { $gt: booking.startsAt },
+      }).session(session);
+      if (clash) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
+
+      const [created] = await Appointment.create(
+        [
+          {
+            doctor: booking.doctorId,
+            patient: booking.patientId,
+            createdBy: booking.createdBy,
+            startsAt: booking.startsAt,
+            endsAt: booking.endsAt,
+            reason: booking.reason,
+          },
+        ],
+        { session },
+      );
+      return created;
+    });
+  } catch (err) {
+    if (isDuplicateKeyError(err)) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
+    throw err;
   }
-
-  // FIXME(rule 8): read, check, then write as separate steps: two simultaneous bookings can both pass this check and both insert
-  // Strict overlap: an appointment that ends when another starts does not clash (rule 4)
-  const clash = await Appointment.findOne({
-    doctor: doctor._id,
-    status: 'booked',
-    startsAt: { $lt: endsAt },
-    endsAt: { $gt: startsAt },
-  });
-  if (clash) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
-
-  return Appointment.create({
-    doctor: doctor._id,
-    patient: patientId,
-    createdBy: actor._id,
-    startsAt,
-    endsAt,
-    reason,
-  });
 }
 
 async function listAppointments(actor: Actor, query: { status?: unknown }) {
@@ -188,6 +230,7 @@ async function updateReason(actor: Actor, id: string, body: AppointmentBody) {
 
 export {
   createAppointment,
+  bookSlot,
   listAppointments,
   getAppointment,
   cancelAppointment,
