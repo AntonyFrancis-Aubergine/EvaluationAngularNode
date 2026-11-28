@@ -17,6 +17,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
   let payload: jwt.JwtPayload;
   try {
+    // FIXME(rule 1): ignoreExpiration means the 2-hour expiry is never enforced, so a leaked token works forever
     // verify() is typed as string | JwtPayload; the tokens signed above always carry an object
     payload = jwt.verify(token, config.jwtSecret, { ignoreExpiration: true }) as jwt.JwtPayload;
   } catch {

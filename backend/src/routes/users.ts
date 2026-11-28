@@ -9,6 +9,7 @@ router.patch(
   '/me',
   authenticate,
   asyncHandler(async (req, res) => {
+    // FIXME(rule 1): copies the whole request body onto the user, so a patient can set their own role (and passwordHash); the email and time zone are not checked either, so a duplicate email gives a 500 and an unknown zone is saved
     Object.assign(req.user, req.body);
     await req.user.save();
     res.json(req.user);
