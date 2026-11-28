@@ -22,10 +22,12 @@ npm run check                        # lint, type-check, then the tests
 cd ../frontend
 npm install                          # also installs shared/
 npm start                            # http://localhost:4200
-npx ng test --watch=false            # frontend tests, run once
+npm test                             # frontend tests, run once
 npm run build                        # frontend production build
 npm run check                        # frontend lint, tests, then the production build
 ```
+
+**No Docker?** A local MongoDB run as a single-node replica set named `rs0` works too (transactions need a replica set). In `mongod.conf` set `replication:` / `replSetName: rs0`, restart `mongod`, and run once `mongosh --eval "rs.initiate({_id:'rs0', members:[{_id:0, host:'localhost:27017'}]})"`. The URLs in `.env.example` already use `directConnection=true`. The project was run this way (a local MongoDB 9), because Docker was not available; `docker-compose.yml` pins `mongo:7` (D-009).
 
 Decisions and trade-offs are in [DECISIONS.md](DECISIONS.md). The rules for working in this repository are in [AGENTS.md](AGENTS.md), and the task list and the known-defect backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).
 

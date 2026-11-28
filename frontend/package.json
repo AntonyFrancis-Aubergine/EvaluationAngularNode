@@ -6,7 +6,7 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
+    "test": "ng test --watch=false",
     "lint": "eslint src",
     "check": "npm run lint && ng test --watch=false && ng build",
     "postinstall": "npm --prefix ../shared install --no-audit --no-fund"

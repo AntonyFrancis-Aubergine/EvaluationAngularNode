@@ -4,7 +4,7 @@ The API for ClinicSlot: Express 5 on Node, TypeScript, Mongoose 9 on MongoDB 7 (
 
 ## Requirements
 
-- **Node 22.18 or newer** (checked on Node 26.13). Node runs the `.ts` files directly (type stripping), so there is no build step and no `dist/` folder. The frontend needs a newer Node, see its README.
+- **Node 22.18 or newer**. Node runs the `.ts` files directly (type stripping), so there is no build step and no `dist/` folder. The frontend needs a newer Node, see its README.
 - **MongoDB 7 as a replica set.** From the repository root, `docker compose up -d` starts one.
 
 ## Run it
@@ -67,7 +67,7 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 
 Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (Asia/Kolkata). The staff roles are receptionist and admin.
 
-Every request body and query is checked against a contract in the [`clinicslot-shared`](../shared) package (`import { bookBody } from 'clinicslot-shared'`) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same package is used by the Angular app (D-023, D-024).
+Every request body and query is checked against a contract in the [`clinicslot-shared`](../shared) package (`import { bookBody } from 'clinicslot-shared'`) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same package is used by the Angular app (D-024).
 
 ## Layout
 

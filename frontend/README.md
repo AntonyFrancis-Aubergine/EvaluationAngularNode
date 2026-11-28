@@ -25,8 +25,8 @@ The API address is set in `src/environments/environment.ts` (`http://localhost:4
 | `npm start` | Serves the app on port 4200 and reloads on changes |
 | `npm run build` | Production build into `dist/frontend` |
 | `npm run watch` | Development build that rebuilds on changes |
-| `npm test` | Runs the tests in watch mode |
-| `npx ng test --watch=false` | Runs the tests once |
+| `npm test` | Runs the tests once (D-027) |
+| `npx ng test` | Runs the tests in watch mode |
 | `npm run lint` | ESLint over `src/**/*.ts`: no `any`, `import type` for types, and the Angular TypeScript rules. |
 | `npm run check` | Lint, then the tests once, then the production build. It stops at the first failure, so run it before every commit. |
 
@@ -77,5 +77,5 @@ src/
 - **Styles are Tailwind classes** (D-026). The colours and the font are theme tokens in `src/styles.css` (`bg-surface`, `text-muted`, `border-line`, `text-danger`, ...); `btn`, `btn-secondary`, `btn-danger`, `btn-link`, `field-input` and `panel` are the repeated pieces. There are no component `styles:` and no `::ng-deep`. A class that is added by `routerLinkActive` needs the `!` modifier to win over the plain one.
 - HTTP calls go only through `core/api.service.ts`, and error text only through `core/error-message.ts`.
 - **Specs** find things by role and text (a button named "Retry"), not by CSS class, and call `settle(fixture)` after answering a request.
-- Requests are checked with the same contract as the API, from the `clinicslot-shared` package (`import { check, bookBody } from 'clinicslot-shared'`; `check(bookBody, …)` before a booking is sent, `check(reasonBody, …)` before a cancel). It is a `file:../shared` dependency (a link), and `npm install` here also installs its own dependency (the `postinstall` script). The decisions are D-023 and D-024.
+- Requests are checked with the same contract as the API, from the `clinicslot-shared` package (`import { check, bookBody } from 'clinicslot-shared'`; `check(bookBody, …)` before a booking is sent, `check(reasonBody, …)` before a cancel). It is a `file:../shared` dependency (a link), and `npm install` here also installs its own dependency (the `postinstall` script). The decision is D-024.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).
