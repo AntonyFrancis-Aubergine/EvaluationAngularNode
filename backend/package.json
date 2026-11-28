@@ -10,6 +10,7 @@
     "seed": "node src/seed.ts",
     "test": "vitest run",
     "lint": "eslint .",
+    "stress": "node scripts/stress-booking.js",
     "check": "npm run lint && tsc --noEmit && vitest run"
   },
   "dependencies": {

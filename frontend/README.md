@@ -47,6 +47,7 @@ src/
       auth.interceptor.ts  adds the token to requests and logs out on a 401
       auth.guard.ts        sends logged-out users to /login
       error-message.ts     turns an error into the text shown to the user
+      format-time.ts       formats a time on the user's profile time zone
       models.ts            the types the API returns
     pages/
       login/  book/  appointments/

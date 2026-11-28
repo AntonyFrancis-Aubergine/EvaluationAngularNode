@@ -27,6 +27,6 @@ export default defineConfig(
       eqeqeq: 'error',
     },
   },
-  { files: ['src/**/*.ts'], languageOptions: { globals: globals.node } },
+  { files: ['src/**/*.ts', 'scripts/**/*.js'], languageOptions: { globals: globals.node } },
   { files: ['tests/**/*.js', '*.mjs'], languageOptions: { globals: { ...globals.node, ...vitestGlobals } } },
 );

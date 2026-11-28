@@ -14,7 +14,7 @@ Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.e
 **Contracts live in:** the assignment brief `docs/problem_statement.md` (fixed API shapes, business rules, error format) and the API collection in `api-collection/`. There is no `shared/` folder. Update the contract before any implementation.
 
 ## How we work
-- One agent session per slice. Use `/new-task <task>` for every feature and `/bug-fix <defect>` for every defect. `/check-milestone` closes a milestone. `/commit-message` suggests the commit message; the developer runs it.
+- One agent session per slice. Use `/new-task <task>` for every feature. Part A defects are fixed one business rule at a time, with the two-commit loop below (A-003); use `/bug-fix <defect>` for a single defect found outside that loop. `/check-milestone` closes a milestone. `/commit-message` suggests the commit message; the developer runs it.
 - For Angular/Express patterns, use the `coding-rules` skill. This file holds the rules and wins on conflict. (Where they differ, this file wins, and versions follow `package.json`. The stack now matches the skill's assumptions: Angular 22 without zone.js (see D-011), Express 5 and Vitest. The skill's controllers, Zod validation and `{ success, data }` response envelope are not used here; see Conventions.)
 - Tasks, decisions and other workflow files live where `## Project files` says. One file per purpose.
 - **Never tick a box without linked evidence:** a passing test, a screenshot, or command output.
