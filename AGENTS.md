@@ -30,8 +30,8 @@ One file per purpose. Skills read these paths; never create a second file for th
 | Purpose | File | Required by | Format |
 |---|---|---|---|
 | Tasks, backlog, retros | `docs/ROADMAP.md` | workflow | template |
-| Decisions | `DECISIONS.md` (repo root) | assignment brief, Part C | Important decisions and trade-offs, what we would do with more time, and a short note on how AI tools were used. Entries use the `D-NNN Title (date)` shape: Options, Chose, Rejected, Consequence / revisit when. Also record every assumption or judgement call. |
-| Findings | `FINDINGS.md` (repo root) | assignment brief, Part A | One `### <title>` entry per bug, with these bullets in this order: `What it is`, `Where` (file:line), `Impact`, `How I found it`, `How I fixed it`. Optional bullets after those: `Verified by` (test file › test name), `Existing data`, `Test changes`. |
+| Decisions | `DECISIONS.md` (repo root) | assignment brief, Part C | Every assumption or judgement call, especially where the instructions were ambiguous, plus the important decisions and trade-offs, what we would do with more time, and a short note on how AI tools were used. Decisions use the `D-NNN Title (date)` shape: Options, Chose, Rejected, Consequence / revisit when. Assumptions use `A-NNN`. |
+| Findings | `FINDINGS.md` (repo root) | assignment brief, Part A | One `### <Short title>` entry per defect, with these bullets in this order (the format in `docs/problem_statement.md`): `Symptom` (what a user sees), `Root cause` (what is actually wrong, with file and line), `Fix` (what changed and why this approach), `Verified by` (test name, or manual steps). Optional bullets after those: `Existing data` (what to do about documents already in the database) and `Test changes` (an existing test that was changed or deleted, and why). |
 | API collection | `api-collection/` | assignment brief, Part C | Postman or Bruno collection covering every endpoint, including failure cases. |
 | README | `README.md` (repo root), `backend/README.md`, `frontend/README.md` | assignment email (root only) | The root README is the assignment brief with its setup parts kept current; the two folder READMEs describe each app's scripts, layout and notes. Update them in the same commit whenever setup, scripts or layout change. |
 
@@ -62,13 +62,16 @@ One file per purpose. Skills read these paths; never create a second file for th
 - The app is zoneless: anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal. A plain field may only change from a user event, through `ngModel`.
 
 ## Invariants (must never break; each should have a test)
-1. There are three roles (patient, receptionist, admin). Receptionists and admins are staff.
-2. Appointments start on the doctor's slot grid (for example 09:00–17:00 with 30-minute slots: 09:00, 09:30 … 16:30).
-3. API dates and times are clinic local time (Asia/Kolkata). The booking screen shows clinic time; elsewhere times show in the user's profile timezone.
-4. A doctor never has two booked appointments at the same time. Back-to-back is fine.
-5. A patient holds at most 3 upcoming booked appointments, however they were booked (directly, by staff, by reschedule or by waitlist promotion).
-6. Patients can book up to 30 days ahead. Staff have no limit.
-7. Patients see and manage only their own appointments. Staff see and manage all of them.
-8. A visit reason is private to the patient and clinic staff.
+Rules 1 to 8 are the business rules from `docs/problem_statement.md`, with the same numbers. Where the code disagrees with them, the code is wrong.
+1. **Roles.** There are three roles (patient, receptionist, admin). Receptionists and admins are staff.
+2. **Working hours and slots.** Appointments start on the doctor's slot grid (for example 09:00–17:00 with 30-minute slots: 09:00, 09:30 and so on, up to 16:30).
+3. **Clinic time in, profile time out.** API dates and times are clinic time (Asia/Kolkata). The booking screen shows clinic time; everywhere else times show in the user's profile timezone.
+4. **Back-to-back appointments are allowed.** An appointment ending at 11:00 and another starting at 11:00 with the same doctor do not conflict.
+5. **Upcoming appointment limit.** A patient holds at most 3 upcoming appointments, however they were booked (directly, by staff, by reschedule or by waitlist promotion). Upcoming means booked and not started yet; cancelled and past appointments don't count.
+6. **Booking window.** Patients can book up to 30 days ahead. Staff have no limit.
+7. **Privacy.** Patients see and manage only their own appointments; staff see and manage all of them. A visit reason is private to the patient and clinic staff.
+8. **No double booking, ever.** A doctor never ends up with two booked appointments at the same time, even if two people book at the same moment.
+
+Added by Part B:
 9. A failed reschedule leaves the original appointment unchanged. The patient never loses their slot.
 10. A freed slot goes to the earliest waitlist entry for that doctor and date whose patient can still take it without breaking any rule above.

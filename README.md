@@ -40,14 +40,16 @@ Every seeded account uses the password `password123`:
 
 ## Business rules
 
-1. There are three roles: **patient**, **receptionist** and **admin**. Receptionists and admins are "staff".
-2. Each doctor has working hours and a fixed slot length. Appointments start on that grid: a doctor working 09:00–17:00 with 30-minute slots can be booked at 09:00, 09:30 … 16:30.
-3. All dates and times sent to the API are **clinic local time (Asia/Kolkata)**. The booking screen shows clinic time. Everywhere else, times are shown in the **user's profile timezone**.
-4. A doctor can never have two booked appointments at the same time. Back-to-back appointments are fine.
-5. A patient can hold at most **3 upcoming booked appointments**, however they were booked.
-6. Patients can book up to **30 days ahead**. Staff have no limit.
-7. Patients can see and manage only their own appointments. Staff can see and manage all of them.
-8. A visit reason is private to the patient and clinic staff.
+These are the rules the product is supposed to follow. Where the code disagrees with them, the code is wrong. (They are taken from `docs/problem_statement.md`, which is the authoritative brief.)
+
+1. **Roles.** There are three roles: patient, receptionist and admin. Receptionists and admins are "staff".
+2. **Working hours and slots.** Each doctor has working hours and a fixed slot length, and appointments start on that grid. A doctor working 09:00–17:00 with 30-minute slots can be booked at 09:00, 09:30 and so on, up to 16:30.
+3. **Clinic time in, profile time out.** All dates and times sent to the API are clinic time (Asia/Kolkata). The booking screen shows clinic time. Everywhere else, times are shown to a user in the timezone set on their profile.
+4. **Back-to-back appointments are allowed.** An appointment ending at 11:00 and another starting at 11:00 with the same doctor do not conflict.
+5. **Upcoming appointment limit.** A patient can hold at most 3 *upcoming* appointments, however they were booked. An upcoming appointment is one that is booked and has not started yet. Cancelled and past appointments don't count.
+6. **Booking window.** Patients can book up to 30 days ahead. Staff have no limit.
+7. **Privacy.** Patients can see and manage only their own appointments; staff can see and manage all of them. A visit reason is private to the patient and clinic staff.
+8. **No double booking, ever.** A doctor must never end up with two booked appointments at the same time, even if two people click "Book" at the same moment.
 
 ## Your tasks
 

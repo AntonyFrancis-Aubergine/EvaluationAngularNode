@@ -35,6 +35,17 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 **Gate 3:** the explain-back quiz was deferred by the developer, for time (2026-11-28); the three questions stay open to answer later.
 **Also resolved by this task:** the backlog item "Falls back to a known JWT secret when `JWT_SECRET` is unset".
 
+### Part A rules (fix what's broken, one business rule at a time)
+Each rule runs the same loop: walkthrough (read-only), a comment-only `FIXME` commit, then test-first fixes (failing test commit, then fix commit with its `FINDINGS.md` entry), then close. Two gates per rule: after the walkthrough and after the fixes. No `FIXME` may remain at the end. Order: 7, 3, 2, 4, 5+8, 6, 1 with the cross-cutting items, frontend. The rule numbers and wording are those of `docs/problem_statement.md`. The defects for each rule are in the Backlog below.
+- [ ] **Rule 7: Privacy** — patients see and manage only their own appointments, staff see all, and a visit reason is private to the patient and staff
+- [ ] **Rule 3: Clinic time in, profile time out** — API times are clinic time (Asia/Kolkata); elsewhere times show in the user's profile time zone
+- [ ] **Rule 2: Working hours and slots** — appointments start on the doctor's slot grid, inside working hours
+- [ ] **Rule 4: Back-to-back appointments are allowed** — one ending at 11:00 and another starting at 11:00 with the same doctor do not conflict
+- [ ] **Rules 5 + 8: Upcoming limit and no double booking** — at most 3 upcoming (booked, not started yet) appointments per patient, and never two booked appointments for a doctor at the same time, even when two people click "Book" together (one atomic booking write)
+- [ ] **Rule 6: Booking window** — patients book up to 30 days ahead, staff have no limit (an audit: no defect known)
+- [ ] **Rule 1: Roles, plus cross-cutting** — roles; expired tokens, doctor-search regex, a missing `doctorId` returns 404, a duplicate email returns 500
+- [ ] **Frontend** — the appointments page keeps polling after you leave it, plus anything the walkthroughs find
+
 ---
 
 ## Next
@@ -52,7 +63,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 2. **Slots ending before 10:00 are refused** (rule 2) → `backend/src/services/appointments.ts:53-55` (the hour is not zero-padded, so `"9:30" > "17:00"` as strings).
 3. **Appointments list ignores the profile timezone** (rule 3, seen with Meera, Europe/London) → `frontend/src/app/pages/appointments/appointments.component.ts:42` (`date` pipe with no timezone).
 4. **Times depend on the server's timezone** (rule 3; under UTC, booking and availability break) → `backend/src/services/time.ts:8` (`new Date("…T10:30:00")` is read in the server's zone, not Asia/Kolkata), also used at `backend/src/services/availability.ts:21` and `:34`.
-5. **Free-slots API sends other patients' names and reasons** (rule 7, and rule 8 for the reason) → `backend/src/services/availability.ts:40-41` (`bookedBy`, `reason`).
+5. **Free-slots API sends other patients' names and reasons** (rule 7: privacy) → `backend/src/services/availability.ts:40-41` (`bookedBy`, `reason`).
 6. **Appointments refresh keeps running after leaving the page** (frontend) → `frontend/src/app/pages/appointments/appointments.component.ts:95-109` (the `interval` subscription is never unsubscribed).
 7. **No frontend tests, so `npm test` fails** → tracked as M1-T0, not as a separate defect.
 8. **Past appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.ts:115`.
@@ -75,6 +86,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 ### Tooling and hygiene (not bugs)
 - All four components carry `ChangeDetectionStrategy.Eager` (kept by the Angular 22 migration, D-006), so the ESLint rule that asks for OnPush is switched off in `frontend/eslint.config.mjs` (D-017). Moving to OnPush later means checking the plain `ngModel` fields first, for example `cancelReason` in `frontend/src/app/pages/appointments/appointments.component.ts`.
 - Neither `package.json` has an `engines` field, so the Node requirement in the READMEs (backend 22.18+, frontend 22.22.3+) is not enforced → `backend/package.json`, `frontend/package.json`.
+- The brief (B4) says both test suites must pass with `npm test`. In `frontend/` that is `ng test`, which keeps watching in an interactive terminal instead of exiting (not checked here, because my runs are not interactive), so it may need `ng test --watch=false` → `frontend/package.json`.
 
 ## Retros
 <!-- /check-milestone appends:
