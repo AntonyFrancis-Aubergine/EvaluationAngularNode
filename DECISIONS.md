@@ -36,6 +36,18 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** fixing first, because every test written for a bug would be ported to new tooling later; migrating last, because it could break fixed behaviour close to the deadline.
 **Consequence / revisit when:** no behaviour changes in this phase. Any defect noticed along the way goes to the ROADMAP backlog. If the migration takes more time than the 48-hour window allows, stop and fix bugs on whatever stack is working.
 
+### D-004 Upgrade one major version at a time, with only the required migrations (2026-11-28)
+**Options:** jump straight to the latest version · one major at a time with `ng update` · rewrite on a fresh project
+**Chose:** one major at a time (Angular 19 to 20 to 21 to 22, then Express 4 to 5, then Mongoose 8 to 9), each as its own commit with a green build or tests — each `ng update` runs the migrations for that version, and a failure points at one version.
+**Rejected:** jumping straight to the latest, because `ng update` supports one major at a time; a rewrite, because it would not preserve behaviour and cannot be reviewed as a diff.
+**Consequence / revisit when:** the optional migrations (new application builder, control-flow syntax, router signal) are skipped because nothing breaks without them and they rewrite code. The Angular 20 step only added generator defaults to `angular.json` (keeping the existing `.component` and `.service` file naming). Revisit if a later step needs the optional builder migration.
+
+### D-005 Keep zone.js; do not go zoneless (2026-11-28)
+**Options:** keep zone.js · move to zoneless change detection
+**Chose:** keep zone.js (0.15.1; Angular 22 accepts 0.15 or 0.16) — zoneless is a separate migration with no benefit for this brief.
+**Rejected:** zoneless, because it changes how change detection works across the app, which is a behaviour risk during a migration that must preserve behaviour.
+**Consequence / revisit when:** `provideZoneChangeDetection` stays in `app.config.ts` and `zone.js` stays in the build and test polyfills. Revisit after the fixes and features are done, if time allows.
+
 ## With more time
 To be filled in at the end of the work.
 
