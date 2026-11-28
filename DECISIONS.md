@@ -104,7 +104,7 @@ The assignment asks for every assumption or judgement call (especially where the
 **Options:** stay on JavaScript · convert one layer at a time with types only · convert everything in one commit. And for how it runs: Node runs the `.ts` files directly · `tsx` · compile with `tsc` into `dist/`. For `req.user`: typed as always present · optional, with a `!` at every read.
 **Chose:** TypeScript, one layer at a time (models, services, middleware, routes, then the entry files), types only — tooling-driven: typed API contracts, and Express 5 and Mongoose 9 ship types. Node runs the `.ts` files directly (type stripping) and `tsc --noEmit` only checks, so there is no build step and no new dependency, and `dev`, `seed` and `start` stay one-liners. Imports use the `.ts` extension; `erasableSyntaxOnly`, `verbatimModuleSyntax` and `strict` are on from the start, with `allowJs` and `checkJs` off; TypeScript 6.0.3, the same as the frontend. `req.user` is typed as always present in `src/express.d.ts`, because every route that reads it sits behind `authenticate`. By my choice `app` and `db` were converted too, although the brief says `src/app.js` and `src/db.js` are stable.
 **Rejected:** `tsx`, because it adds a dependency for the same result; a `dist/` build, because it adds a build step and makes `npm run dev` two processes; one big commit, because it cannot be reviewed; an optional `req.user`, because it needs a `!` at every read.
-**Revisit when:** reviewers' tooling needs the old paths (plain `require('./src/app.js')` no longer finds the file, only `./src/app.ts`; Vitest imports of `../src/app.js` still resolve): a one-line `src/app.js` and `src/db.js` re-exporting from the `.ts` files would restore them. Also: `tsc` cannot catch a public route that reads `req.user`; needs Node 22.18+ (the email asks for 22.22+); the tests stay `.js` and are not type-checked.
+**Revisit when:** (the old paths for `app` and `db` were restored by D-021.) `tsc` cannot catch a public route that reads `req.user`; needs Node 22.18+ (the email asks for 22.22+); the tests stay `.js` and are not type-checked.
 
 ### D-015 `npm run check` in each app, without a linter (2026-11-28)
 **Options:** `check` runs the type check, the tests and the build, with no lint step · add ESLint with its recommended rules now · wait and add `check` together with lint in M1-T0
@@ -151,6 +151,12 @@ The assignment asks for every assumption or judgement call (especially where the
 **Chose:** server: a fixed `+05:30` offset, because the clinic is fixed at Asia/Kolkata and India has no daylight saving. Frontend: `Intl` with the profile zone, because the date pipe cannot take zone names like `Europe/London`.
 **Rejected:** the generic `Intl` conversion on the server (more than this project needs) and a library (a new dependency); on the frontend, the date pipe (offsets only) and a library (a new dependency for a ten-line helper).
 **Revisit when:** the clinic moves to a zone with daylight saving, or `CLINIC_TZ` really changes (then `toInstant` and `clinicParts` must follow it together); or a profile zone is validated on `PATCH /users/me` (today any string is accepted, and an unknown zone makes the formatter throw, see the ROADMAP rule 1 item).
+
+### D-021 Keep `.js` entry points for the stable surface the brief names (2026-11-28)
+**Options:** leave only the `.ts` files (D-014) · one-line `.js` re-exports of the paths the brief and the original tests use · rename the source back to `.js`
+**Chose:** the re-exports: `src/app.js`, `src/db.js`, `src/models/User.js`, `Doctor.js`, `Appointment.js` and `src/services/time.js` each re-export from their `.ts` file, because the brief says reviewers' tooling imports `src/app.js` and `src/db.js` and the original tests also imported the models and `time`. `import` and `require()` both work in plain Node, and `tests/stable-surface.test.js` guards them.
+**Rejected:** `.ts` only, because tooling that imports `src/app.js` would fail (I accepted that in D-014, and it was wrong to); renaming back, because it would undo the TypeScript step for a path.
+**Revisit when:** reviewers drop in CommonJS `.js` tests: inside `"type": "module"` they fail with `require is not defined` (checked with the original tests), and fixing that would mean undoing D-013.
 
 ## With more time
 To be filled in at the end of the work.

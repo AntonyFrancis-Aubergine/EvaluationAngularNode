@@ -1,0 +1,3 @@
+// Kept because the brief says reviewers' tooling imports this path. The code is in Appointment.ts (D-021).
+export { default } from './Appointment.ts';
+export * from './Appointment.ts';

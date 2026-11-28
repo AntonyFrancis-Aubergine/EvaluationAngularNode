@@ -71,8 +71,8 @@ Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (A
 ```
 src/
   server.ts        starts the API (connects to MongoDB, then listens)
-  app.ts           createApp(): middleware and routers
-  db.ts            connect(url) and disconnect()
+  app.ts           createApp(): middleware and routers (app.js re-exports it, see below)
+  db.ts            connect(url) and disconnect() (db.js re-exports it)
   config.ts        reads the environment
   errors.ts        HttpError and asyncHandler
   seed.ts          the demo data
@@ -88,5 +88,5 @@ tests/             Vitest and Supertest, against a real MongoDB
 
 - Imports use explicit `.ts` extensions, because Node runs the files directly.
 - Strict TypeScript is on. The decisions behind the TypeScript setup, and the few places that need a type assertion, are in D-014 in [DECISIONS.md](../DECISIONS.md).
-- The tests are plain JavaScript and import the source as `../src/app.js` and `../src/db.js`. Vitest resolves those to the `.ts` files. Plain Node does not, so `require('./src/app.js')` will not work; use `./src/app.ts`.
+- The brief says reviewers import `src/app.js` and `src/db.js` (and the original tests also used the models and `services/time`). Those paths are one-line re-exports of the `.ts` files (`src/app.js`, `src/db.js`, `src/models/*.js`, `src/services/time.js`), so `import` and `require('./src/app.js')` both work in plain Node, and `tests/stable-surface.test.js` guards them (D-021). New code imports the `.ts` files directly. The package is `"type": "module"`, so a CommonJS `.js` test file will not run in it.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

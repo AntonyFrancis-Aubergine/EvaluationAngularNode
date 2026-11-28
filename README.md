@@ -93,7 +93,7 @@ Build each feature end to end: API and Angular UI. The API shapes below are fixe
 
 Our review tooling relies on them:
 
-- `backend/src/app.js` exports `createApp()`, and `backend/src/db.js` exports `connect(url)` and `disconnect()`. (The backend is now TypeScript, so these two files are `backend/src/app.ts` and `backend/src/db.ts` with the same exports. Tests that `import '../src/app.js'` still work under Vitest. See D-014 in [DECISIONS.md](DECISIONS.md).)
+- `backend/src/app.js` exports `createApp()`, and `backend/src/db.js` exports `connect(url)` and `disconnect()`. (The backend is now TypeScript: the code is in `backend/src/app.ts` and `backend/src/db.ts`, and `app.js` and `db.js` re-export them, as do the model files and `services/time.js`. See D-021 in [DECISIONS.md](DECISIONS.md).)
 - The `User`, `Doctor` and `Appointment` models keep their names and existing fields. You may add fields, models and files.
 - The environment variables in `.env.example`.
 - Existing endpoints and the error format `{ "error": { "code", "message" } }`.
