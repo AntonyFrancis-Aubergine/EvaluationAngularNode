@@ -183,3 +183,31 @@ Defects found and fixed in Part A, one entry per defect, newest at the bottom. L
 - Fix: the clinic zone is a constant in `config.ts`; `CLINIC_TZ` stays in `.env.example` (it is on the stable list) but a value other than `Asia/Kolkata` stops the server at startup with a clear message (see D-020).
 - Verified by: `backend/tests/config.test.js › "refuses a CLINIC_TZ other than Asia/Kolkata"` (failed: the server started) and the guard `› "starts with CLINIC_TZ=Asia/Kolkata, or without it, and the clinic zone is Asia/Kolkata"`, which passed before and after.
 - Existing data: none affected.
+
+### The appointments page keeps polling after you leave it, and one failed request ends the polling
+- Symptom: the appointments page refreshes itself every 15 seconds, and it never stops: after you go to another page it still sends a request every 15 seconds (3 requests in 45 seconds after the page was gone), and each visit adds another poller. After logging out, every poll gets a 401 and logs out and redirects again. In the other direction, a single failed request (the server restarting) stops the refreshing for good, so the list goes stale until you reload.
+- Root cause: `ngOnInit` in `frontend/src/app/pages/appointments/appointments.component.ts:97-109` subscribes to `interval(...)` and never unsubscribes, and the error handler is on the outer stream, so an error ends it.
+- Fix: the subscription is tied to the page (`takeUntilDestroyed`), and each request catches its own error (it shows the message and the next poll still runs; the message clears when a poll succeeds).
+- Verified by: `frontend/src/app/pages/appointments/appointments.component.spec.ts › "stops polling when the page is destroyed"` (failed: 3 requests found after the page was destroyed) and `› "keeps polling after a failed request, and clears the error when one succeeds"` (failed: no further request was made). Both pass after the fix. Also checked in a real browser against a throwaway API and database: on the appointments page one poll went out in about 18 seconds; after moving to the Book page there were 0 requests in 36 seconds; with the API stopped the page showed "Cannot reach the server", and after the API was started again it recovered by itself (two successful polls) and the message cleared.
+- Existing data: none affected.
+
+### The slot list can show another doctor's times, and clearing the date keeps the old slot
+- Symptom: with Dr. B selected, a late answer for Dr. A (or for the previous date) replaces Dr. B's slots, so the screen offers times that are not Dr. B's, for example 09:00 before Dr. B opens; booking one fails or books the wrong thing. Clearing the date field also leaves the old slot chosen, so Book then sends an empty date. A failed patients request for staff showed nothing at all.
+- Root cause: `loadSlots` in `frontend/src/app/pages/book/book.component.ts:154` subscribes to each availability request and never cancels the earlier ones, so whichever answer arrives last wins; it returns early on an empty date before clearing the chosen slot; and `api.patients()` at `:144` has no error handler.
+- Fix: the requests go through one stream with `switchMap`, so only the latest answer is used; an empty date clears the slot and the list; the patients request shows its error.
+- Verified by: `frontend/src/app/pages/book/book.component.spec.ts › "shows the slots of the doctor you picked last, even if an earlier answer arrives late"` (failed: the late answer's `09:00` replaced `11:00`), `› "clears the chosen slot and the list when the date is cleared"` and `› "shows an error when the patients list cannot be loaded for staff"` (both failed). All pass after the fix.
+- Existing data: none affected.
+
+### Cancel is offered on appointments that have already started, and a double click sends two cancels
+- Symptom: the appointments page shows "Cancel…" on an appointment that has already started, although the API now refuses it (A-007). Clicking "Cancel appointment" twice quickly sends two requests, and the second shows an error for a cancel that had worked.
+- Root cause: the template in `frontend/src/app/pages/appointments/appointments.component.ts:51` shows the action for every `booked` appointment without looking at the start time, and `confirmCancel` (`:126`) has nothing that ignores a second click while the first is on its way.
+- Fix: Cancel is offered only for a booked appointment that has not started (`canCancel`), and `confirmCancel` ignores clicks while one is being sent (the button is disabled meanwhile).
+- Verified by: `frontend/src/app/pages/appointments/appointments.component.spec.ts › "does not offer Cancel on an appointment that has already started"` (failed: the button was there) and `› "sends a cancel once, however many times the button is clicked"` (failed: 2 requests).
+- Existing data: none affected.
+
+### A saved user that is not valid JSON stops the app at startup
+- Symptom: if the saved login in the browser's local storage is damaged (an old version, or edited by hand), the app fails when it starts and the user cannot even reach the login page.
+- Root cause: `readStoredUser` in `frontend/src/app/core/auth.service.ts:49` runs `JSON.parse` on the stored text with nothing to catch the error, and it runs when the service is created.
+- Fix: a stored value that cannot be parsed counts as "not logged in".
+- Verified by: `frontend/src/app/core/auth.service.spec.ts › "starts with no user when the stored user is not valid JSON, instead of failing at startup"` (failed: `SyntaxError`). The guard `› "reads a stored user"` passed before and after.
+- Existing data: none affected.

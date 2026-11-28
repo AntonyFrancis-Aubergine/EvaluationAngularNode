@@ -1,8 +1,9 @@
 import type { OnInit } from '@angular/core';
-import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { interval, startWith, switchMap } from 'rxjs';
+import { EMPTY, catchError, interval, startWith, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
@@ -38,7 +39,7 @@ const REFRESH_MS = 15000;
           </tr>
         </thead>
         <tbody>
-          @for (a of upcoming(); track a._id) {
+          @for (a of sorted(); track a._id) {
             <tr [class.muted]="a.status !== 'booked'">
               <td>{{ when(a) }}</td>
               <td>{{ a.doctor.name }}<br /><small>{{ a.doctor.specialty }}</small></td>
@@ -47,12 +48,11 @@ const REFRESH_MS = 15000;
               }
               <td>{{ a.status }}</td>
               <td>
-                <!-- FIXME(frontend): Cancel is offered even after the appointment has started, which the API refuses -->
-                @if (a.status === 'booked') {
+                @if (canCancel(a)) {
                   <div class="actions">
                   @if (cancelling() === a._id) {
                     <input aria-label="Reason for cancelling" placeholder="Reason (optional)" [(ngModel)]="cancelReason" />
-                    <button type="button" class="danger" (click)="confirmCancel(a)">Cancel appointment</button>
+                    <button type="button" class="danger" [disabled]="cancelSending()" (click)="confirmCancel(a)">Cancel appointment</button>
                     <button type="button" class="link" (click)="cancelling.set(null)">Keep it</button>
                   } @else {
                     <button type="button" class="secondary" (click)="startCancel(a)">Cancel…</button>
@@ -81,35 +81,47 @@ const REFRESH_MS = 15000;
 })
 export class AppointmentsComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthService);
 
   readonly appointments = signal<Appointment[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
   readonly cancelling = signal<string | null>(null);
-  readonly upcoming = computed(() =>
+  readonly cancelSending = signal(false);
+  // All of the user's appointments in time order (past and cancelled ones too; the status column says which is which)
+  readonly sorted = computed(() =>
     [...this.appointments()].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
   );
   cancelReason = '';
 
   ngOnInit(): void {
-    // Keep the list fresh so staff see bookings made at the front desk
-    // FIXME(frontend): never unsubscribed, so it keeps polling after you leave the page, and one failed request ends the polling for good
+    // Keep the list fresh so staff see bookings made at the front desk. It stops when the page is left, and a failed
+    // request only shows the error: the next poll still runs, because the server may well be back by then.
     interval(REFRESH_MS)
       .pipe(
         startWith(0),
-        switchMap(() => this.api.appointments()),
+        switchMap(() =>
+          this.api.appointments().pipe(
+            catchError((err) => {
+              this.error.set(errorMessage(err));
+              this.loading.set(false);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({
-        next: (list) => {
-          this.appointments.set(list);
-          this.loading.set(false);
-        },
-        error: (err) => {
-          this.error.set(errorMessage(err));
-          this.loading.set(false);
-        },
+      .subscribe((list) => {
+        this.appointments.set(list);
+        this.error.set('');
+        this.loading.set(false);
       });
+  }
+
+  // Only an upcoming booked appointment can be cancelled (A-007): once it has started the API refuses, so the button is not offered.
+  canCancel(a: Appointment): boolean {
+    return a.status === 'booked' && new Date(a.startsAt).getTime() > Date.now();
   }
 
   // Everywhere except the booking screen, a time shows on the user's profile time zone (rule 3)
@@ -122,7 +134,6 @@ export class AppointmentsComponent implements OnInit {
     this.cancelling.set(a._id);
   }
 
-  // FIXME(frontend): nothing stops a second click while the first cancel is still being sent
   confirmCancel(a: Appointment): void {
     // The same contract the API checks with (shared/contracts.ts)
     const checked = check(reasonBody, { reason: this.cancelReason });
@@ -130,13 +141,19 @@ export class AppointmentsComponent implements OnInit {
       this.error.set(checked.error);
       return;
     }
+    if (this.cancelSending()) return; // a second click while the first cancel is on its way
     this.error.set('');
+    this.cancelSending.set(true);
     this.api.cancel(a._id, checked.data.reason ?? '').subscribe({
       next: (updated) => {
         this.appointments.update((list) => list.map((x) => (x._id === a._id ? { ...x, status: updated.status } : x)));
         this.cancelling.set(null);
+        this.cancelSending.set(false);
       },
-      error: (err) => this.error.set(errorMessage(err)),
+      error: (err) => {
+        this.error.set(errorMessage(err));
+        this.cancelSending.set(false);
+      },
     });
   }
 }

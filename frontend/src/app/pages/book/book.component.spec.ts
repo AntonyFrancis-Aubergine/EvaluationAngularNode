@@ -25,6 +25,7 @@ describe('BookComponent', () => {
     const fixture = TestBed.createComponent(BookComponent);
     const http = TestBed.inject(HttpTestingController);
     const page: HTMLElement = fixture.nativeElement;
+    fixture.detectChanges(); // the page is shown (ngOnInit has run) before anyone clicks
 
     fixture.componentInstance.pickDoctor(doctor);
     http
@@ -50,6 +51,7 @@ describe('BookComponent', () => {
     );
     const fixture = TestBed.createComponent(BookComponent);
     const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
     fixture.componentInstance.pickDoctor(doctor);
     http
       .expectOne((r) => r.url === `${environment.apiUrl}/doctors/d1/availability`)
@@ -94,6 +96,7 @@ describe('BookComponent', () => {
       const fixture = TestBed.createComponent(BookComponent);
       const http = TestBed.inject(HttpTestingController);
       const component = fixture.componentInstance;
+      fixture.detectChanges();
       component.date = '2030-01-01';
 
       component.pickDoctor({ ...doctor, _id: 'a'.repeat(24), name: 'Dr. A' });

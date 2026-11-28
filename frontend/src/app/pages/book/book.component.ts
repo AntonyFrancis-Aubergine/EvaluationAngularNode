@@ -3,7 +3,7 @@ import { Component, DestroyRef, inject, signal, ChangeDetectionStrategy } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged, startWith, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, startWith, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
@@ -115,6 +115,7 @@ export class BookComponent implements OnInit {
   // A patient can book up to 30 clinic days ahead (rule 6); staff have no limit, so their picker has no maximum.
   readonly maxDate = this.auth.isStaff() ? null : clinicDayPlus(PATIENT_WINDOW_DAYS);
   readonly search$ = new Subject<string>();
+  private readonly slotRequests$ = new Subject<{ doctorId: string; date: string }>();
   readonly doctors = signal<Doctor[]>([]);
   readonly patients = signal<Pick<User, '_id' | 'name' | 'email'>[]>([]);
   readonly doctor = signal<Doctor | null>(null);
@@ -129,6 +130,26 @@ export class BookComponent implements OnInit {
   patientId = '';
 
   ngOnInit(): void {
+    // Only the answer for the latest request is used: switchMap drops an earlier one, so a late answer for another
+    // doctor or date can never replace the slots that are on screen. Nothing can call loadSlots() before this runs.
+    this.slotRequests$
+      .pipe(
+        switchMap(({ doctorId, date }) =>
+          this.api.availability(doctorId, date).pipe(
+            catchError((err) => {
+              this.error.set(errorMessage(err));
+              this.loadingSlots.set(false);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(([day]) => {
+        this.slots.set(day?.slots ?? []);
+        this.loadingSlots.set(false);
+      });
+
     this.search$
       .pipe(
         startWith(''),
@@ -140,8 +161,10 @@ export class BookComponent implements OnInit {
       .subscribe({ next: (list) => this.doctors.set(list), error: (err) => this.error.set(errorMessage(err)) });
 
     if (this.auth.isStaff()) {
-      // FIXME(frontend): no error handler, so a failed patients request is silent
-      this.api.patients().subscribe((list) => this.patients.set(list));
+      this.api.patients().subscribe({
+        next: (list) => this.patients.set(list),
+        error: (err) => this.error.set(errorMessage(err)),
+      });
     }
   }
 
@@ -150,22 +173,18 @@ export class BookComponent implements OnInit {
     this.loadSlots();
   }
 
-  // FIXME(frontend): every request is kept, so a late answer for another doctor or date replaces the right slots; and clearing the date leaves the old slot chosen
   loadSlots(): void {
     const d = this.doctor();
-    if (!d || !this.date) return;
     this.slot.set(null);
+    this.error.set('');
+    if (!d || !this.date) {
+      // No doctor or no date: nothing to show, and no old slot stays chosen
+      this.slots.set([]);
+      this.loadingSlots.set(false);
+      return;
+    }
     this.loadingSlots.set(true);
-    this.api.availability(d._id, this.date).subscribe({
-      next: ([day]) => {
-        this.slots.set(day?.slots ?? []);
-        this.loadingSlots.set(false);
-      },
-      error: (err) => {
-        this.error.set(errorMessage(err));
-        this.loadingSlots.set(false);
-      },
-    });
+    this.slotRequests$.next({ doctorId: d._id, date: this.date });
   }
 
   book(): void {
