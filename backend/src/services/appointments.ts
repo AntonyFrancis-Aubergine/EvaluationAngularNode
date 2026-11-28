@@ -103,6 +103,7 @@ async function createAppointment(actor: Actor, body: AppointmentBody) {
     );
   }
 
+  // FIXME(rule 5): counts every appointment the patient ever had (cancelled and past too), and the count and the insert below are separate steps, so simultaneous bookings can exceed the limit
   const held = await Appointment.countDocuments({ patient: patientId });
   if (held >= MAX_UPCOMING_PER_PATIENT) {
     throw new HttpError(
@@ -112,6 +113,7 @@ async function createAppointment(actor: Actor, body: AppointmentBody) {
     );
   }
 
+  // FIXME(rule 8): read, check, then write as separate steps: two simultaneous bookings can both pass this check and both insert
   // Strict overlap: an appointment that ends when another starts does not clash (rule 4)
   const clash = await Appointment.findOne({
     doctor: doctor._id,

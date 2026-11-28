@@ -38,6 +38,7 @@ const appointmentSchema = new mongoose.Schema<IAppointment, AppointmentModel>(
   { timestamps: true },
 );
 
+// FIXME(rule 8): this index is not unique, so the database accepts two booked appointments for the same doctor and start time; the clash check in createAppointment is the only guard, and it can race
 appointmentSchema.index({ doctor: 1, startsAt: 1 });
 appointmentSchema.index({ patient: 1, startsAt: 1 });
 
