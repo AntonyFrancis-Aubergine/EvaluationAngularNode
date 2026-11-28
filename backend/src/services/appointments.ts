@@ -112,6 +112,7 @@ async function createAppointment(actor: Actor, body: AppointmentBody) {
     );
   }
 
+  // FIXME(rule 4): $lte and $gte count touching times as a clash, so back-to-back appointments are refused (and one booking blocks both neighbours)
   const clash = await Appointment.findOne({
     doctor: doctor._id,
     status: 'booked',

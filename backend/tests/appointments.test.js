@@ -48,12 +48,12 @@ describe('booking', () => {
     expect(res.status).toBe(409);
   });
 
-  test('rejects a booking that starts right when another ends', async () => {
-    // Doctors need a short gap between patients
+  test('allows a booking that starts right when another ends', async () => {
+    // Business rule 4: back-to-back appointments with the same doctor do not conflict
     await book(ashaToken, { doctorId: people.doctor.id, date: inDays(3), time: '10:00' });
     const rohanToken = await tokenFor(people.rohan);
     const res = await book(rohanToken, { doctorId: people.doctor.id, date: inDays(3), time: '10:30' });
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(201);
   });
 
   test('a patient can hold at most 3 upcoming appointments', async () => {
