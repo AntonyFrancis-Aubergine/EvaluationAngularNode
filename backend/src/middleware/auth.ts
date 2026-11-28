@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import type { NextFunction, Request, Response } from 'express';
 import type { Types } from 'mongoose';
-import config from '../config.js';
+import config from '../config.ts';
 import User from '../models/User.ts';
 import type { Role } from '../models/User.ts';
 import { HttpError } from '../errors.ts';

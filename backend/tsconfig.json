@@ -1,13 +1,11 @@
 {
   // Type-check only: Node runs the .ts files directly (type stripping), so tsc never emits.
-  // JavaScript files that have not been converted yet are included but not type-checked
-  // (checkJs is off), so strict mode applies file by file as each one becomes TypeScript.
+  // Everything in src/ is TypeScript and checked in strict mode. The tests (tests/*.js) are
+  // plain JavaScript and are not part of this project; Vitest runs them.
   "compilerOptions": {
     "target": "es2023",
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "allowJs": true,
-    "checkJs": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,

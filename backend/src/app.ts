@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import config from './config.js';
+import config from './config.ts';
 import { notFound, errorHandler } from './middleware/error.ts';
 import authRoutes from './routes/auth.ts';
 import usersRoutes from './routes/users.ts';

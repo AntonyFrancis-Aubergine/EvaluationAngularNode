@@ -33,7 +33,7 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 - What could the response leak? Nothing. Startup errors must not print the secret.
 **Status:** Defined
 
-**Noted for M1-T0 Gate 1 (not yet in the acceptance list):** drop the `dotenv` dependency, because Node loads `.env` files itself. `dotenv` is used in one place: `backend/src/config.js:1` (`require('dotenv').config()`), plus `"dotenv": "16.4.7"` in `backend/package.json`. Node's built-ins are `process.loadEnvFile()` (called in `config.js`, so the npm scripts stay the same) and the `--env-file` / `--env-file-if-exists` flags. A missing `.env` must not crash tests or CI, because `process.loadEnvFile()` throws when the file is absent. This fits next to the env-validation criterion above, so decide it there, and confirm the exact API on the minimum Node (22.22) when planning. The `.env.example` variable names must stay as they are.
+**Noted for M1-T0 Gate 1 (not yet in the acceptance list):** drop the `dotenv` dependency, because Node loads `.env` files itself. `dotenv` is used in one place: `backend/src/config.ts:1` (`import dotenv from 'dotenv'`, then `dotenv.config()` at line 3), plus `"dotenv": "16.4.7"` in `backend/package.json`. Node's built-ins are `process.loadEnvFile()` (called in `config.ts`, so the npm scripts stay the same) and the `--env-file` / `--env-file-if-exists` flags. A missing `.env` must not crash tests or CI, because `process.loadEnvFile()` throws when the file is absent. This fits next to the env-validation criterion above, so decide it there, and confirm the exact API on the minimum Node (22.22) when planning. The `.env.example` variable names must stay as they are.
 
 ---
 
@@ -41,34 +41,35 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 - **M2 — Reschedule:** `POST /api/appointments/:id/reschedule` with `{ date, time }`. Keeps the id, applies every booking rule to the new time, returns 409 and leaves the appointment unchanged if the slot is taken. UI: a "Reschedule" action on the appointments page that lets the user pick a new free time.
 - **M3 — Notifications:** types `appointment_cancelled`, `appointment_rescheduled`, `waitlist_promoted`; `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`. Patients are notified when staff cancel or reschedule. UI: a header bell with the unread count and a list to mark items read. It comes before the waitlist because a promotion creates a notification.
 - **M4 — Waitlist:** `POST /api/waitlist`, `GET /api/waitlist`, `DELETE /api/waitlist/:id`, patients only, no duplicate doctor and date entry. A freed slot (cancelled or rescheduled away) goes automatically to the earliest eligible entry. UI: "Join waitlist" on a full day, plus show and remove entries.
-- **M5 — Write-up:** the API collection in `api-collection/` covering every endpoint with failure cases, final `DECISIONS.md` (with what we would do with more time and the AI-use note), README check.
+- **M5 — Write-up:** the API collection in `api-collection/` covering every endpoint with failure cases, final `DECISIONS.md` (with what we would do with more time and the AI-use note), README check (it still says Angular 19 and Node 20+; the stack, the Node version and the commands changed in the migration).
 
 ## Backlog
+File and line references were refreshed at the end of the TypeScript conversion, so they point at the `.ts` files.
 
 ### Confirmed on screen (pass 1, 9 bugs)
 Confirmed in the running app. `/bug-fix` still reproduces each one with a failing test before any fix. The "Where" is my reading of the code, not yet proved.
-1. **Back-to-back booking is blocked** (rule 4), and an existing test expects that → `backend/src/services/appointments.js:95-100` (`$lte` / `$gte` treat touching slots as a clash). The test `rejects a booking that starts right when another ends` (`backend/tests/appointments.test.js:51-57`) asserts 409 and contradicts rule 4.
-2. **Slots ending before 10:00 are refused** (rule 2) → `backend/src/services/appointments.js:24-26` (the hour is not zero-padded, so `"9:30" > "17:00"` as strings).
+1. **Back-to-back booking is blocked** (rule 4), and an existing test expects that → `backend/src/services/appointments.ts:124-129` (`$lte` / `$gte` treat touching slots as a clash). The test `rejects a booking that starts right when another ends` (`backend/tests/appointments.test.js:51-57`) asserts 409 and contradicts rule 4.
+2. **Slots ending before 10:00 are refused** (rule 2) → `backend/src/services/appointments.ts:53-55` (the hour is not zero-padded, so `"9:30" > "17:00"` as strings).
 3. **Appointments list ignores the profile timezone** (rule 3, seen with Meera, Europe/London) → `frontend/src/app/pages/appointments/appointments.component.ts:41` (`date` pipe with no timezone).
-4. **Times depend on the server's timezone** (rule 3; under UTC, booking and availability break) → `backend/src/services/time.js:8` (`new Date("…T10:30:00")` is read in the server's zone, not Asia/Kolkata), also used at `backend/src/services/availability.js:8` and `:21`.
-5. **Free-slots API sends other patients' names and reasons** (rule 7, and rule 8 for the reason) → `backend/src/services/availability.js:27-28` (`bookedBy`, `reason`).
-6. **Appointments refresh keeps running after leaving the page** (frontend) → `frontend/src/app/pages/appointments/appointments.component.ts:91-98` (the `interval` subscription is never unsubscribed).
+4. **Times depend on the server's timezone** (rule 3; under UTC, booking and availability break) → `backend/src/services/time.ts:8` (`new Date("…T10:30:00")` is read in the server's zone, not Asia/Kolkata), also used at `backend/src/services/availability.ts:21` and `:34`.
+5. **Free-slots API sends other patients' names and reasons** (rule 7, and rule 8 for the reason) → `backend/src/services/availability.ts:40-41` (`bookedBy`, `reason`).
+6. **Appointments refresh keeps running after leaving the page** (frontend) → `frontend/src/app/pages/appointments/appointments.component.ts:94-108` (the `interval` subscription is never unsubscribed).
 7. **No frontend tests, so `npm test` fails** → tracked as M1-T0, not as a separate defect.
-8. **Past appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.js:86`.
-9. **Cancelled appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.js:86`. Same line and root cause as 8; one `/bug-fix` run can cover both and say so at Gate 3.
+8. **Past appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.ts:115`.
+9. **Cancelled appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.ts:115`. Same line and root cause as 8; one `/bug-fix` run can cover both and say so at Gate 3.
 
 ### Suspected, unverified (found while reading the code)
 `/bug-fix` must reproduce one before fixing it.
-- Expired tokens are still accepted → `backend/src/middleware/auth.js:17` (`ignoreExpiration: true`).
-- Falls back to a known JWT secret when `JWT_SECRET` is unset → `backend/src/config.js:8`.
-- `PATCH /api/users/me` copies the whole request body onto the user, so a patient may be able to set their own `role` → `backend/src/routes/users.js:12`.
-- Login, `GET /api/auth/me` and `PATCH /api/users/me` return the whole user document, including `passwordHash` → `backend/src/routes/auth.js:19`, `routes/auth.js:24`, `routes/users.js:14`.
-- `GET /api/appointments/:id` has no ownership check, so a patient may read another patient's appointment and visit reason → `backend/src/services/appointments.js:127`.
-- `GET /api/appointments` returns full patient user documents (including `passwordHash`) and makes two extra queries per appointment, with no pagination → `backend/src/services/appointments.js:119-124`.
-- Booking reads, checks in JavaScript, then writes, so two parallel requests can take the same slot or exceed the 3-appointment limit → `backend/src/services/appointments.js:86-110`.
-- Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.js:15`.
-- `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.js:69-70` (seen during the Express 5 check; same result on Express 4).
-- `PATCH /api/users/me` with an email that another user already has returns 500 "Something went wrong" instead of a 400 or 409, because the unique-index error is not mapped in the error handler → `backend/src/middleware/error.js:10-23`, triggered at `backend/src/routes/users.js:13` (seen during the Mongoose 9 check; same result on Mongoose 8).
+- Expired tokens are still accepted → `backend/src/middleware/auth.ts:21` (`ignoreExpiration: true`).
+- Falls back to a known JWT secret when `JWT_SECRET` is unset → `backend/src/config.ts:10`.
+- `PATCH /api/users/me` copies the whole request body onto the user, so a patient may be able to set their own `role` → `backend/src/routes/users.ts:12`.
+- Login, `GET /api/auth/me` and `PATCH /api/users/me` return the whole user document, including `passwordHash` → `backend/src/routes/auth.ts:19`, `routes/auth.ts:24`, `routes/users.ts:14`.
+- `GET /api/appointments/:id` has no ownership check, so a patient can read another patient's appointment and visit reason → `backend/src/services/appointments.ts:159-165`. **Reproduced** on the dev server during the routes check: Asha, a patient, fetched Meera's appointment by id and got 200 with the `reason` field. This breaks rules 7 and 8.
+- `GET /api/appointments` returns full patient user documents (including `passwordHash`) and makes two extra queries per appointment, with no pagination → `backend/src/services/appointments.ts:149-155`.
+- Booking reads, checks in JavaScript, then writes, so two parallel requests can take the same slot or exceed the 3-appointment limit → `backend/src/services/appointments.ts:115-139`.
+- Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.ts:16`.
+- `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.ts:98-99` (seen during the Express 5 check; same result on Express 4).
+- `PATCH /api/users/me` with an email that another user already has returns 500 "Something went wrong" instead of a 400 or 409, because the unique-index error is not mapped in the error handler → `backend/src/middleware/error.ts:11-26`, triggered at `backend/src/routes/users.ts:13` (seen during the Mongoose 9 check; same result on Mongoose 8).
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
 
 ## Retros

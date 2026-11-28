@@ -1,4 +1,4 @@
-import * as db from './db.js';
+import * as db from './db.ts';
 import User from './models/User.ts';
 import Doctor from './models/Doctor.ts';
 import Appointment from './models/Appointment.ts';

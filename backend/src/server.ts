@@ -1,6 +1,6 @@
-import config from './config.js';
-import * as db from './db.js';
-import { createApp } from './app.js';
+import config from './config.ts';
+import * as db from './db.ts';
+import { createApp } from './app.ts';
 
 async function main() {
   await db.connect();
