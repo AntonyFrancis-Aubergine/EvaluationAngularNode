@@ -1,67 +1,39 @@
-import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { errorMessage } from '../../core/error-message';
+
+// Only a path on this site: "/book" yes, "https://other.site" and "//other.site" no
+function safeReturnUrl(url: string | null): string | null {
+  return url && url.startsWith('/') && !url.startsWith('//') ? url : null;
+}
 
 @Component({
   selector: 'app-login',
   imports: [ReactiveFormsModule],
-  template: `
-    <section class="panel login">
-      <h1>Log in to ClinicSlot</h1>
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <div class="field">
-          <label for="email">Email</label>
-          <input id="email" type="email" formControlName="email" autocomplete="username" />
-          @if (form.controls.email.touched && form.controls.email.invalid) {
-            <p class="error">Enter a valid email address.</p>
-          }
-        </div>
-        <div class="field">
-          <label for="password">Password</label>
-          <input id="password" type="password" formControlName="password" autocomplete="current-password" />
-          @if (form.controls.password.touched && form.controls.password.invalid) {
-            <p class="error">Enter your password.</p>
-          }
-        </div>
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
-        }
-        <button type="submit" [disabled]="submitting()">{{ submitting() ? 'Logging in…' : 'Log in' }}</button>
-      </form>
-      <p class="hint">Try asha&#64;clinic.test or reception&#64;clinic.test with the password "password123".</p>
-    </section>
-  `,
-  changeDetection: ChangeDetectionStrategy.Eager,
-  styles: `.login { max-width: 380px; margin: 4rem auto; }`,
+  templateUrl: './login.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  readonly form = inject(FormBuilder).nonNullable.group({
+  protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
-  readonly submitting = signal(false);
-  readonly error = signal('');
+  protected readonly submitting = signal(false);
 
-  submit(): void {
+  protected async onSubmit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     this.submitting.set(true);
-    this.error.set('');
     const { email, password } = this.form.getRawValue();
-    this.auth.login(email, password).subscribe({
-      // FIXME(frontend refactor): always opens /appointments; it should go back to the returnUrl when there is a safe one.
-      next: () => this.router.navigate(['/appointments']),
-      error: (err) => {
-        this.error.set(errorMessage(err));
-        this.submitting.set(false);
-      },
-    });
+    const ok = await this.auth.login(email, password);
+    this.submitting.set(false);
+    if (ok) await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')) ?? '/appointments');
   }
 }

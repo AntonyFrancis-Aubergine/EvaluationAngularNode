@@ -1,9 +1,11 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { appConfig } from '../../app.config';
 import { environment } from '../../../environments/environment';
+import { settle } from '../../testing';
 
 describe('LoginComponent', () => {
   beforeEach(() => {
@@ -25,7 +27,7 @@ describe('LoginComponent', () => {
     TestBed.inject(HttpTestingController)
       .expectOne(`${environment.apiUrl}/auth/login`)
       .flush({ token: 't', user: { _id: 'p1', name: 'Asha', email: 'asha@clinic.test', role: 'patient', timezone: 'Asia/Kolkata' } });
-    await harness.fixture.whenStable();
+    await settle(harness.fixture);
   };
 
   it('takes the user back to the page they were going to', async () => {
@@ -40,9 +42,11 @@ describe('LoginComponent', () => {
     expect(TestBed.inject(Router).url).toBe('/appointments');
   });
 
-  it('ignores a returnUrl that points to another site', async () => {
-    await logIn('/login?returnUrl=https%3A%2F%2Fevil.example%2F');
+  // The router would end up on /appointments anyway (its catch-all route), so look at where login asks it to go
+  it.each(['https%3A%2F%2Fevil.example%2F', '%2F%2Fevil.example%2F'])('ignores a returnUrl that points to another site (%s)', async (returnUrl) => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    await logIn(`/login?returnUrl=${returnUrl}`);
 
-    expect(TestBed.inject(Router).url).toBe('/appointments');
+    expect(navigate).toHaveBeenLastCalledWith('/appointments');
   });
 });

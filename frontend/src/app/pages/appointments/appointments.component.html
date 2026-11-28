@@ -1,0 +1,16 @@
+<h1>{{ auth.isStaff() ? 'All appointments' : 'My appointments' }}</h1>
+
+@if (store.error(); as error) {
+  <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="onRetry()" />
+}
+
+@if (store.loading()) {
+  <p class="text-sm text-muted">Loading appointments…</p>
+} @else {
+  <app-appointments-table
+    [rows]="store.rows()"
+    [showPatient]="auth.isStaff()"
+    [cancellingId]="store.cancellingId()"
+    (cancelRequest)="onCancel($event)"
+  />
+}

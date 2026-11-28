@@ -1,0 +1,24 @@
+<section class="panel mx-auto my-16 max-w-sm">
+  <h1>Log in to ClinicSlot</h1>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <div class="mb-4">
+      <label for="email">Email</label>
+      <input id="email" type="email" class="field-input" formControlName="email" autocomplete="username" />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="my-2 text-danger">Enter a valid email address.</p>
+      }
+    </div>
+    <div class="mb-4">
+      <label for="password">Password</label>
+      <input id="password" type="password" class="field-input" formControlName="password" autocomplete="current-password" />
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+        <p class="my-2 text-danger">Enter your password.</p>
+      }
+    </div>
+    @if (auth.loginError()) {
+      <p class="my-2 text-danger" role="alert">{{ auth.loginError() }}</p>
+    }
+    <button type="submit" class="btn" [disabled]="submitting()">{{ submitting() ? 'Logging in…' : 'Log in' }}</button>
+  </form>
+  <p class="mt-4 text-sm text-muted">Try asha&#64;clinic.test or reception&#64;clinic.test with the password "password123".</p>
+</section>

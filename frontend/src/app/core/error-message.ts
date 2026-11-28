@@ -1,6 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { ApiError } from './models';
 
+// What a failed request shows: the text, and whether trying again can help (no connection or a server error, not a 4xx)
+export interface AppError {
+  message: string;
+  temporary: boolean;
+}
+
 export function errorMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
     if (err.status === 0) return 'Cannot reach the server. Check that the API is running.';
@@ -8,4 +14,12 @@ export function errorMessage(err: unknown): string {
     if (body?.error?.message) return body.error.message;
   }
   return 'Something went wrong. Try again.';
+}
+
+export function isTemporary(err: unknown): boolean {
+  return err instanceof HttpErrorResponse && (err.status === 0 || err.status >= 500);
+}
+
+export function toAppError(err: unknown): AppError {
+  return { message: errorMessage(err), temporary: isTemporary(err) };
 }

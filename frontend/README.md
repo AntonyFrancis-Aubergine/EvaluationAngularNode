@@ -35,22 +35,30 @@ The tests use Vitest with Angular's `TestBed`, and jsdom as the DOM. `describe`,
 ## Layout
 
 ```
+.postcssrc.json            turns Tailwind on (the only PostCSS plugin)
 src/
   main.ts                  bootstraps the app
+  styles.css               Tailwind, the theme tokens (colours, font) and the few @utility classes
   app/
     app.config.ts          providers: zoneless change detection, router, HttpClient with the auth interceptor
     app.routes.ts          routes: login, book and appointments (lazy-loaded), with the auth guard
     app.component.ts       the header and the router outlet
+    testing.ts             `settle(fixture)`, used by the specs after a request is answered
     core/
-      api.service.ts       every HTTP call to the API lives here
-      auth.service.ts      the logged-in user (a signal) and the token
+      api.service.ts       every HTTP call to the API lives here (Promises)
+      auth.service.ts      the logged-in user (a read-only signal), login (Promise<boolean>) and the token
       auth.interceptor.ts  adds the token to requests and logs out on a 401
-      auth.guard.ts        sends logged-out users to /login
-      error-message.ts     turns an error into the text shown to the user
-      format-time.ts       formats a time on the user's profile time zone
+      auth.guard.ts        sends logged-out users to /login?returnUrl=...
+      error-message.ts     the text shown to the user, and whether a failure is temporary (Retry) or permanent
+      format-time.ts       formats a time on the user's profile time zone, and today's date on the clinic calendar
       models.ts            the types the API returns
+    ui/
+      alert.component.ts   an error message, with a Retry button for temporary failures
+    (every *.component.ts has its *.component.html next to it)
     pages/
-      login/  book/  appointments/
+      login/               the login form
+      book/                book.component (smart) + book.store, doctor-list and slot-picker (presentational)
+      appointments/        appointments.component (smart) + appointments.store, appointments-table and cancel-action
   environments/environment.ts
 ```
 
@@ -58,12 +66,16 @@ src/
 
 - **Login:** the token and the user are kept in `localStorage` (`clinicslot.token` and `clinicslot.user`). The interceptor sends the token on every request and logs the user out when the API answers 401.
 - **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot; a patient's date picker stops 30 clinic days ahead, staff have no limit. `appointments` lists appointments and cancels upcoming ones, and refreshes itself every 15 seconds while the page is open (it stops when you leave, and keeps trying after an error).
-- **Times:** the booking screen shows clinic time (Asia/Kolkata). Every other screen shows the user's profile time zone: the appointments list formats each time with `formatWhen` in `core/format-time.ts` (the date pipe cannot take zone names). A new screen that shows a time must do the same.
+- **Times:** the booking screen shows clinic time (Asia/Kolkata). Every other screen shows the user's profile time zone: the appointments store formats each time with `formatWhen` in `core/format-time.ts` (the date pipe cannot take zone names). A new screen that shows a time must do the same.
 
 ## Notes for working in this code
 
-- **The app is zoneless.** Anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal. A plain field may only change from a user event, through `ngModel`. The decision is D-011 in [DECISIONS.md](../DECISIONS.md).
-- Components carry `changeDetection: ChangeDetectionStrategy.Eager`, which the Angular 22 migration added to keep the old behaviour (D-006). The ESLint rule that asks for OnPush is switched off for that reason (D-017).
+- **The app is zoneless and every component is OnPush.** Anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal; a form control also refreshes its own view. A plain field would never refresh. The decisions are D-011 and D-025 in [DECISIONS.md](../DECISIONS.md), and the ESLint rule that asks for OnPush is on.
+- **Every component has a `templateUrl`**: the template is the `<name>.component.html` file next to the `.ts` (no inline `template:`), and Tailwind sees the classes in it.
+- **Pages and stores.** A page is the smart component: it injects its store and passes data down. The store (`@Injectable()`, provided by the page) keeps private `#signals` and exposes them read-only; a mutation returns `Promise<boolean>` and sets the store's error when it fails, and nothing about a contested slot is optimistic. The doctor search, the free times (latest answer wins) and the 15 s poll are the only RxJS streams. Presentational components use only `input()` and `output()`.
+- **Errors.** A temporary failure (no connection, 5xx) shows a Retry button, a permanent one (4xx) shows only the message (`isTemporary` in `core/error-message.ts`, `ui/alert.component.ts`).
+- **Styles are Tailwind classes** (D-026). The colours and the font are theme tokens in `src/styles.css` (`bg-surface`, `text-muted`, `border-line`, `text-danger`, ...); `btn`, `btn-secondary`, `btn-danger`, `btn-link`, `field-input` and `panel` are the repeated pieces. There are no component `styles:` and no `::ng-deep`. A class that is added by `routerLinkActive` needs the `!` modifier to win over the plain one.
 - HTTP calls go only through `core/api.service.ts`, and error text only through `core/error-message.ts`.
+- **Specs** find things by role and text (a button named "Retry"), not by CSS class, and call `settle(fixture)` after answering a request.
 - Requests are checked with the same contract as the API, from the `clinicslot-shared` package (`import { check, bookBody } from 'clinicslot-shared'`; `check(bookBody, …)` before a booking is sent, `check(reasonBody, …)` before a cancel). It is a `file:../shared` dependency (a link), and `npm install` here also installs its own dependency (the `postinstall` script). The decisions are D-023 and D-024.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

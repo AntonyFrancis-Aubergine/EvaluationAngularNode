@@ -1,0 +1,59 @@
+<h1>Book an appointment</h1>
+
+@if (auth.isStaff()) {
+  <div class="mb-4">
+    <label for="patient">Patient</label>
+    <select id="patient" class="field-input" [formControl]="form.controls.patientId">
+      <option value="" disabled>Choose a patient</option>
+      @for (p of store.patients(); track p._id) {
+        <option [value]="p._id">{{ p.name }} ({{ p.email }})</option>
+      }
+    </select>
+    @if (store.patientsError(); as error) {
+      <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="onRetryPatients()" />
+    }
+  </div>
+}
+
+<div class="mb-4">
+  <label for="search">Find a doctor</label>
+  <input id="search" type="search" class="field-input" placeholder="Search by name" [formControl]="search" />
+</div>
+
+@if (store.doctorsError(); as error) {
+  <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="onRetryDoctors()" />
+}
+<app-doctor-list [doctors]="store.doctors()" [chosenId]="chosenDoctorId()" (pick)="onPickDoctor($event)" />
+
+@if (store.doctor(); as d) {
+  <section class="panel">
+    <div class="mb-4 max-w-56">
+      <label for="date">Date</label>
+      <input id="date" type="date" class="field-input" [min]="today" [attr.max]="maxDate" [formControl]="form.controls.date" />
+    </div>
+    <p class="text-sm text-muted">Times are clinic time (India Standard Time).</p>
+
+    @if (store.slotsError(); as error) {
+      <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="onRetrySlots()" />
+    }
+    <app-slot-picker
+      [slots]="store.slots()"
+      [loading]="store.slotsLoading()"
+      [doctorName]="d.name"
+      [chosenTime]="chosenSlotTime()"
+      (pick)="onPickSlot($event)"
+    />
+
+    <div class="mb-4">
+      <label for="reason">Reason for visit (optional)</label>
+      <textarea id="reason" class="field-input" rows="2" maxlength="500" [formControl]="form.controls.reason"></textarea>
+    </div>
+
+    @if (store.bookError(); as error) {
+      <app-alert [message]="error.message" />
+    }
+    <button type="button" class="btn" [disabled]="!canBook()" (click)="onBook()">
+      {{ store.saving() ? 'Booking…' : 'Book appointment' }}
+    </button>
+  </section>
+}

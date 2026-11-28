@@ -1,0 +1,20 @@
+<ul class="m-0 mb-6 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 p-0">
+  @for (d of doctors(); track d._id) {
+    <li>
+      <button
+        type="button"
+        class="flex w-full cursor-pointer flex-col rounded-md border bg-surface px-4 py-2 text-left text-ink"
+        [class.border-accent]="chosenId() === d._id"
+        [class.ring-1]="chosenId() === d._id"
+        [class.ring-accent]="chosenId() === d._id"
+        [class.border-line]="chosenId() !== d._id"
+        (click)="pick.emit(d)"
+      >
+        <strong>{{ d.name }}</strong>
+        <span class="text-sm text-muted">{{ d.specialty }} · {{ d.workStart }}–{{ d.workEnd }}</span>
+      </button>
+    </li>
+  } @empty {
+    <li class="text-sm text-muted">No doctors match that search.</li>
+  }
+</ul>

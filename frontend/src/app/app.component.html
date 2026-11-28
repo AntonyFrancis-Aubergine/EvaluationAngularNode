@@ -1,0 +1,22 @@
+@if (auth.user(); as user) {
+  <header class="flex items-center gap-8 border-b border-line bg-surface px-6 py-3">
+    <a class="font-bold tracking-tight text-ink no-underline" routerLink="/appointments">ClinicSlot</a>
+    <nav class="flex flex-1 gap-5">
+      <a
+        class="border-b-2 border-transparent py-1 text-muted no-underline"
+        routerLink="/appointments"
+        routerLinkActive="!border-accent !text-ink"
+      >
+        Appointments
+      </a>
+      <a class="border-b-2 border-transparent py-1 text-muted no-underline" routerLink="/book" routerLinkActive="!border-accent !text-ink">
+        Book
+      </a>
+    </nav>
+    <div class="who flex items-center gap-3 text-muted">
+      <span>{{ user.name }} <small>({{ user.role }})</small></span>
+      <button type="button" class="btn-link" (click)="onLogout()">Log out</button>
+    </div>
+  </header>
+}
+<main class="mx-auto max-w-4xl px-6 py-8"><router-outlet /></main>

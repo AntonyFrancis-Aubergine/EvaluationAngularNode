@@ -16,3 +16,14 @@ export function formatWhen(instant: string, timeZone: string): string {
   );
   return `${parts['weekday']} ${parts['day']} ${parts['month']}, ${parts['hour']}:${parts['minute']}`;
 }
+
+// Today's date on the clinic's calendar (Asia/Kolkata), as YYYY-MM-DD
+export function clinicToday(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}
+
+export function clinicDayPlus(days: number): string {
+  const day = new Date(`${clinicToday()}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}

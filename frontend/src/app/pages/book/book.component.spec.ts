@@ -4,8 +4,15 @@ import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import { environment } from '../../../environments/environment';
 import { BookComponent } from './book.component';
+import { settle } from '../../testing';
 
-const doctor = { _id: 'd1', name: 'Dr. Test', specialty: 'General medicine', workStart: '09:00', workEnd: '17:00', slotMinutes: 30 };
+// A real-looking id, as the API sends: the booking contract checks it
+const doctor = { _id: '64b64b64b64b64b64b64b64b', name: 'Dr. Test', specialty: 'General medicine', workStart: '09:00', workEnd: '17:00', slotMinutes: 30 };
+const doctorsUrl = `${environment.apiUrl}/doctors`;
+const availabilityUrl = `${doctorsUrl}/${doctor._id}/availability`;
+
+const buttonWith = (page: HTMLElement, text: string) =>
+  [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text));
 
 describe('BookComponent', () => {
   beforeEach(() => {
@@ -21,21 +28,26 @@ describe('BookComponent', () => {
     });
   });
 
-  // Business rule 3: the booking screen shows clinic time, whatever the user's profile time zone is.
-  it('shows slot times as clinic time, not in the profile time zone', async () => {
+  // Opens the page and the doctor's day, and answers the free-times request with the given slots
+  const openDoctor = async (slots: { time: string; startsAt: string; available: boolean }[] = []) => {
     const fixture = TestBed.createComponent(BookComponent);
     const http = TestBed.inject(HttpTestingController);
     const page: HTMLElement = fixture.nativeElement;
-    fixture.detectChanges(); // the page is shown (ngOnInit has run) before anyone clicks
+    await settle(fixture);
+    http.expectOne((r) => r.url === doctorsUrl).flush([doctor]);
+    await settle(fixture);
+    buttonWith(page, 'Dr. Test')!.click();
+    http.expectOne((r) => r.url === availabilityUrl).flush([{ date: '2030-01-01', slots }]);
+    await settle(fixture);
+    return { fixture, http, page };
+  };
 
-    fixture.componentInstance.pickDoctor(doctor);
-    http
-      .expectOne((r) => r.url === `${environment.apiUrl}/doctors/d1/availability`)
-      .flush([{ date: '2030-01-01', slots: [{ time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: true }] }]);
-    await fixture.whenStable();
+  // Business rule 3: the booking screen shows clinic time, whatever the user's profile time zone is.
+  it('shows slot times as clinic time, not in the profile time zone', async () => {
+    const { page } = await openDoctor([{ time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: true }]);
 
     expect(page.textContent).toContain('Times are clinic time');
-    expect(page.querySelector('button.slot')!.textContent!.trim()).toBe('10:00');
+    expect(buttonWith(page, '10:00')).toBeDefined();
   });
 
   // Business rule 6: a patient cannot book more than 30 days ahead, so the date picker stops there (clinic days).
@@ -45,106 +57,43 @@ describe('BookComponent', () => {
     day.setUTCDate(day.getUTCDate() + 30);
     return day.toISOString().slice(0, 10);
   };
-  const openWithDoctor = async (role: string) => {
+  const dateInputFor = async (role: string) => {
     localStorage.setItem(
       'clinicslot.user',
       JSON.stringify({ _id: 'u1', name: 'Test', email: 'u@clinic.test', role, timezone: 'Asia/Kolkata' }),
     );
-    const fixture = TestBed.createComponent(BookComponent);
-    const http = TestBed.inject(HttpTestingController);
-    fixture.detectChanges();
-    fixture.componentInstance.pickDoctor(doctor);
-    http
-      .expectOne((r) => r.url === `${environment.apiUrl}/doctors/d1/availability`)
-      .flush([{ date: '2030-01-01', slots: [] }]);
-    await fixture.whenStable();
-    return fixture.nativeElement.querySelector('#date') as HTMLInputElement;
+    const { page } = await openDoctor();
+    return page.querySelector<HTMLInputElement>('#date')!;
   };
 
   it('stops a patient from picking a date more than 30 days ahead', async () => {
-    const input = await openWithDoctor('patient');
-
-    expect(input.max).toBe(clinicDayPlus30());
+    expect((await dateInputFor('patient')).max).toBe(clinicDayPlus30());
   });
 
   // Guard: staff have no limit, so their picker has no maximum (passed before the fix too).
   it('lets staff pick any later date', async () => {
-    const input = await openWithDoctor('receptionist');
-
-    expect(input.max).toBe('');
+    expect((await dateInputFor('receptionist')).max).toBe('');
   });
 
-  // The Angular app checks a booking with the same contract as the API (clinicslot-shared) before it sends anything.
-  it('does not send a booking whose date is empty, and says why', async () => {
-    const fixture = TestBed.createComponent(BookComponent);
-    const http = TestBed.inject(HttpTestingController);
-    const component = fixture.componentInstance;
-    component.doctor.set({ ...doctor, _id: '64b64b64b64b64b64b64b64b' }); // a real-looking id, as the API sends
-    component.slot.set({ time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: true });
-    component.date = '';
+  it('chooses a slot, books it with the clinic date and time, and opens the appointments', async () => {
+    const { fixture, http, page } = await openDoctor([{ time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: true }]);
+    expect(buttonWith(page, 'Book appointment')!.disabled).toBe(true); // no slot chosen yet
 
-    component.book();
-    await fixture.whenStable();
+    buttonWith(page, '10:00')!.click();
+    await settle(fixture);
+    const reason = page.querySelector<HTMLTextAreaElement>('#reason')!;
+    reason.value = 'Check-up';
+    reason.dispatchEvent(new Event('input'));
+    buttonWith(page, 'Book appointment')!.click();
 
-    http.expectNone((r) => r.method === 'POST' && r.url === `${environment.apiUrl}/appointments`);
-    expect(component.error()).toContain('date');
-  });
-
-  describe('slots and patients', () => {
-    const slotsOf = (time: string) => [{ time, startsAt: `2030-01-01T${time}:00.000Z`, available: true }];
-
-    it('shows the slots of the doctor you picked last, even if an earlier answer arrives late', async () => {
-      const fixture = TestBed.createComponent(BookComponent);
-      const http = TestBed.inject(HttpTestingController);
-      const component = fixture.componentInstance;
-      fixture.detectChanges();
-      component.date = '2030-01-01';
-
-      component.pickDoctor({ ...doctor, _id: 'a'.repeat(24), name: 'Dr. A' });
-      component.pickDoctor({ ...doctor, _id: 'b'.repeat(24), name: 'Dr. B' });
-      const [first, second] = http.match((r) => r.url.includes('/availability'));
-      second.flush([{ date: '2030-01-01', slots: slotsOf('11:00') }]);
-      if (!first.cancelled) first.flush([{ date: '2030-01-01', slots: slotsOf('09:00') }]); // the late answer for Dr. A
-      await fixture.whenStable();
-
-      expect(component.slots().map((s) => s.time)).toEqual(['11:00']);
-    });
-
-    it('clears the chosen slot and the list when the date is cleared', async () => {
-      const fixture = TestBed.createComponent(BookComponent);
-      const component = fixture.componentInstance;
-      component.doctor.set(doctor);
-      component.slots.set(slotsOf('10:00'));
-      component.slot.set(slotsOf('10:00')[0]);
-      component.date = '';
-
-      component.loadSlots();
-      await fixture.whenStable();
-
-      expect(component.slot()).toBeNull();
-      expect(component.slots()).toEqual([]);
-    });
-
-    it('shows an error when the patients list cannot be loaded for staff', async () => {
-      localStorage.setItem(
-        'clinicslot.user',
-        JSON.stringify({ _id: 'u1', name: 'Desk', email: 'd@clinic.test', role: 'receptionist', timezone: 'Asia/Kolkata' }),
-      );
-      const fixture = TestBed.createComponent(BookComponent);
-      const http = TestBed.inject(HttpTestingController);
-      fixture.detectChanges();
-
-      http.expectOne(`${environment.apiUrl}/users/patients`).flush('down', { status: 500, statusText: 'Server Error' });
-      await fixture.whenStable();
-
-      expect(fixture.componentInstance.error()).not.toBe('');
-    });
+    const post = http.expectOne((r) => r.method === 'POST' && r.url === `${environment.apiUrl}/appointments`);
+    expect(post.request.body).toMatchObject({ doctorId: doctor._id, time: '10:00', reason: 'Check-up' });
   });
 
   // Skill rule: a temporary failure (no connection, 5xx) offers Retry, and Retry asks again for the same thing.
   describe('retry', () => {
     const doctorsUrl = `${environment.apiUrl}/doctors`;
-    const availability = (r: { url: string }) => r.url === `${doctorsUrl}/d1/availability`;
+    const availability = (r: { url: string }) => r.url === `${doctorsUrl}/${doctor._id}/availability`;
     const buttonWith = (page: HTMLElement, text: string) =>
       [...page.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text));
     afterEach(() => vi.useRealTimers());

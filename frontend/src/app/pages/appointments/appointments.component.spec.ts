@@ -5,6 +5,7 @@ import { appConfig } from '../../app.config';
 import type { Appointment } from '../../core/models';
 import { environment } from '../../../environments/environment';
 import { AppointmentsComponent } from './appointments.component';
+import { settle } from '../../testing';
 
 const booked: Appointment = {
   _id: 'a1',
@@ -15,6 +16,9 @@ const booked: Appointment = {
   status: 'booked',
   reason: 'Follow-up',
 };
+
+const buttonWith = (page: HTMLElement, text: string) =>
+  [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
 
 describe('AppointmentsComponent', () => {
   beforeEach(() => {
@@ -34,26 +38,26 @@ describe('AppointmentsComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const page: HTMLElement = fixture.nativeElement;
 
-    await fixture.whenStable();
+    await settle(fixture);
     http.expectOne(`${environment.apiUrl}/appointments`).flush([booked]);
-    await fixture.whenStable();
+    await settle(fixture);
     expect(page.textContent).toContain('Dr. Test');
 
-    page.querySelector<HTMLButtonElement>('button.secondary')!.click();
-    await fixture.whenStable();
+    buttonWith(page, 'Cancel…')!.click();
+    await settle(fixture);
 
     const reasonInput = page.querySelector<HTMLInputElement>('input[aria-label="Reason for cancelling"]')!;
     reasonInput.value = 'Feeling better';
     reasonInput.dispatchEvent(new Event('input'));
-    page.querySelector<HTMLButtonElement>('button.danger')!.click();
+    buttonWith(page, 'Cancel appointment')!.click();
 
     const cancel = http.expectOne(`${environment.apiUrl}/appointments/a1/cancel`);
     expect(cancel.request.body).toEqual({ reason: 'Feeling better' });
     cancel.flush({ ...booked, status: 'cancelled' });
-    await fixture.whenStable();
+    await settle(fixture);
 
     expect(page.textContent).toContain('cancelled');
-    expect(page.querySelector('button.secondary')).toBeNull();
+    expect(buttonWith(page, 'Cancel…')).toBeUndefined();
   });
 
   // Business rule 3: outside the booking screen, times show in the user's profile time zone.
@@ -69,11 +73,11 @@ describe('AppointmentsComponent', () => {
     const fixture = TestBed.createComponent(AppointmentsComponent);
     const http = TestBed.inject(HttpTestingController);
 
-    await fixture.whenStable();
+    await settle(fixture);
     http
       .expectOne(`${environment.apiUrl}/appointments`)
       .flush([{ ...booked, startsAt: '2030-01-01T04:30:00.000Z', endsAt: '2030-01-01T05:00:00.000Z' }]);
-    await fixture.whenStable();
+    await settle(fixture);
 
     expect(fixture.nativeElement.querySelector('tbody td').textContent).toMatch(expected);
   });
@@ -82,14 +86,17 @@ describe('AppointmentsComponent', () => {
     const fixture = TestBed.createComponent(AppointmentsComponent);
     const http = TestBed.inject(HttpTestingController);
     const page: HTMLElement = fixture.nativeElement;
-    await fixture.whenStable();
+    await settle(fixture);
     http.expectOne(`${environment.apiUrl}/appointments`).flush([booked]);
-    await fixture.whenStable();
+    await settle(fixture);
 
-    fixture.componentInstance.startCancel(booked);
-    fixture.componentInstance.cancelReason = 'a'.repeat(501);
-    fixture.componentInstance.confirmCancel(booked);
-    await fixture.whenStable();
+    buttonWith(page, 'Cancel…')!.click();
+    await settle(fixture);
+    const reasonInput = page.querySelector<HTMLInputElement>('input[aria-label="Reason for cancelling"]')!;
+    reasonInput.value = 'a'.repeat(501);
+    reasonInput.dispatchEvent(new Event('input'));
+    buttonWith(page, 'Cancel appointment')!.click();
+    await settle(fixture);
 
     http.expectNone(`${environment.apiUrl}/appointments/a1/cancel`);
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('reason');
@@ -127,6 +134,7 @@ describe('AppointmentsComponent', () => {
 
       await vi.advanceTimersByTimeAsync(15000);
       http.expectOne(listUrl).flush([booked]);
+      await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
 
       expect(page.textContent).toContain('Dr. Test');
@@ -136,23 +144,26 @@ describe('AppointmentsComponent', () => {
     it('does not offer Cancel on an appointment that has already started', async () => {
       const fixture = TestBed.createComponent(AppointmentsComponent);
       const http = TestBed.inject(HttpTestingController);
-      await fixture.whenStable();
+      await settle(fixture);
       http.expectOne(listUrl).flush([{ ...booked, startsAt: '2020-01-01T05:30:00.000Z', endsAt: '2020-01-01T06:00:00.000Z' }]);
-      await fixture.whenStable();
+      await settle(fixture);
 
-      expect(fixture.nativeElement.querySelector('button.secondary')).toBeNull();
+      expect(buttonWith(fixture.nativeElement, 'Cancel…')).toBeUndefined();
     });
 
     it('sends a cancel once, however many times the button is clicked', async () => {
       const fixture = TestBed.createComponent(AppointmentsComponent);
       const http = TestBed.inject(HttpTestingController);
-      await fixture.whenStable();
+      await settle(fixture);
       http.expectOne(listUrl).flush([booked]);
-      await fixture.whenStable();
+      await settle(fixture);
 
-      fixture.componentInstance.startCancel(booked);
-      fixture.componentInstance.confirmCancel(booked);
-      fixture.componentInstance.confirmCancel(booked);
+      const page: HTMLElement = fixture.nativeElement;
+      buttonWith(page, 'Cancel…')!.click();
+      await settle(fixture);
+      const confirm = buttonWith(page, 'Cancel appointment')!;
+      confirm.click();
+      confirm.click();
 
       http.expectOne(`${listUrl}/a1/cancel`); // throws if there are two
     });
@@ -168,14 +179,14 @@ describe('AppointmentsComponent', () => {
       const fixture = TestBed.createComponent(AppointmentsComponent);
       const http = TestBed.inject(HttpTestingController);
       const page: HTMLElement = fixture.nativeElement;
-      await fixture.whenStable();
+      await settle(fixture);
       http.expectOne(listUrl).flush('down', { status: 500, statusText: 'Server Error' });
-      await fixture.whenStable();
+      await settle(fixture);
       expect(retryButton(page)).toBeDefined();
 
       retryButton(page)!.click();
       http.expectOne(listUrl).flush([booked]);
-      await fixture.whenStable();
+      await settle(fixture);
 
       expect(page.textContent).toContain('Dr. Test');
       expect(page.querySelector('[role="alert"]')).toBeNull();
@@ -185,9 +196,9 @@ describe('AppointmentsComponent', () => {
     it('offers Retry when the server cannot be reached', async () => {
       const fixture = TestBed.createComponent(AppointmentsComponent);
       const http = TestBed.inject(HttpTestingController);
-      await fixture.whenStable();
+      await settle(fixture);
       http.expectOne(listUrl).error(new ProgressEvent('error'));
-      await fixture.whenStable();
+      await settle(fixture);
 
       expect(retryButton(fixture.nativeElement)).toBeDefined();
     });
@@ -196,11 +207,11 @@ describe('AppointmentsComponent', () => {
       const fixture = TestBed.createComponent(AppointmentsComponent);
       const http = TestBed.inject(HttpTestingController);
       const page: HTMLElement = fixture.nativeElement;
-      await fixture.whenStable();
+      await settle(fixture);
       http
         .expectOne(listUrl)
         .flush({ error: { code: 'FORBIDDEN', message: 'You cannot see these.' } }, { status: 403, statusText: 'Forbidden' });
-      await fixture.whenStable();
+      await settle(fixture);
 
       expect(page.querySelector('[role="alert"]')?.textContent).toContain('You cannot see these.');
       expect(retryButton(page)).toBeUndefined();

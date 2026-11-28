@@ -1,0 +1,9 @@
+<div class="flex flex-wrap items-center gap-2">
+  @if (asking()) {
+    <input class="field-input w-48" aria-label="Reason for cancelling" placeholder="Reason (optional)" [formControl]="reason" />
+    <button type="button" class="btn-danger" [disabled]="sending()" (click)="onConfirm()">Cancel appointment</button>
+    <button type="button" class="btn-link" (click)="asking.set(false)">Keep it</button>
+  } @else {
+    <button type="button" class="btn-secondary" (click)="onStart()">Cancel…</button>
+  }
+</div>

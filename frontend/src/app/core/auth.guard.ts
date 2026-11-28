@@ -3,8 +3,8 @@ import type { CanActivateFn } from '@angular/router';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
-export const authGuard: CanActivateFn = () => {
+// A visitor goes to the login page, which sends them back to where they were going (returnUrl).
+export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
-  // FIXME(frontend refactor): the login page is not told where the visitor was going (no returnUrl).
-  return auth.user() ? true : inject(Router).createUrlTree(['/login']);
+  return auth.user() ? true : inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };

@@ -52,7 +52,7 @@ The assignment asks for every assumption or judgement call (especially where the
 **Rejected:** zoneless, because it changes how change detection works across the app, which is a behaviour risk during a migration that must preserve behaviour.
 **Revisit when:** right after the Karma to Vitest step, so a TestBed test can prove the change (done in D-011).
 
-### D-006 Accept the Angular 22 migrations that keep pre-22 behaviour (2026-11-28)
+### D-006 Accept the Angular 22 migrations that keep pre-22 behaviour (2026-11-28) — the `Eager` part superseded by D-025
 **Options:** accept the migrations' opt-outs (`ChangeDetectionStrategy.Eager` on every component, `withXhr()` on `provideHttpClient`) · adopt Angular 22's new defaults and fix what breaks · remove the opt-outs by hand
 **Chose:** accept them — the migration notes say they retain pre-v22 behaviour, and this task must not change behaviour. The same step set `typescript` to 6.0.3, suppressed two new template diagnostics in `tsconfig.app.json` and `tsconfig.spec.json`, and added `istanbul-lib-instrument` for Karma coverage (removed with Karma in D-010).
 **Rejected:** adopting the new defaults, because that changes change detection and the HTTP backend for the whole app, which is a behaviour change with no frontend tests to catch it; removing the opt-outs by hand, for the same reason.
@@ -118,10 +118,10 @@ The assignment asks for every assumption or judgement call (especially where the
 **Rejected:** type-aware rules, because they are slower and a bigger rule set than the "mechanical rules" asked for; `process.exit(1)`, because it kills whatever imports the config and cannot be tested in-process; the `--env-file-if-exists` flag, because the tests would stop reading `.env`, so a custom `MONGO_URL_TEST` there would be silently ignored; keeping `dotenv`, because Node does the same job.
 **Revisit when:** someone starts the server without a `.env` and without `JWT_SECRET` and gets the new error, which the README step (`cp .env.example .env`) prevents. This closes the ROADMAP item "Falls back to a known JWT secret".
 
-### D-017 Frontend lint, with the OnPush rule switched off (2026-11-28)
+### D-017 Frontend lint, with the OnPush rule switched off (2026-11-28) — the OnPush part superseded by D-025
 **Options:** typescript-eslint plus the angular-eslint TypeScript rules, with `no-explicit-any` and `consistent-type-imports` (the `import type` style) · the same plus template rules · typescript-eslint only. For the four components that carry `ChangeDetectionStrategy.Eager`: keep them and turn the rule off · switch them to OnPush · drop angular-eslint.
 **Chose:** ESLint 10, typescript-eslint 8.74 and angular-eslint 22.8 over `src/**/*.ts`, run first in `npm run check`; the config file is `eslint.config.mjs` because the frontend package is not `"type": "module"`. The rule `prefer-on-push-component-change-detection` is off, with a comment in the config, because the four components keep the `Eager` line from D-006 and OnPush is a behaviour change.
-**Rejected:** template rules, because nothing asked for them and the templates are inline; switching to OnPush now, because it changes change detection in four components and needs a new click-through of every page; dropping angular-eslint, because the acceptance criterion names it.
+**Rejected:** template rules, because nothing asked for them (the templates were inline then; they are `.html` files now, D-025, and still have no template rules); switching to OnPush now, because it changes change detection in four components and needs a new click-through of every page; dropping angular-eslint, because the acceptance criterion names it.
 **Revisit when:** the OnPush item in the ROADMAP backlog is picked up.
 
 ### A-002 The README's business rules did not match the problem statement (2026-11-28)
@@ -195,6 +195,18 @@ The assignment asks for every assumption or judgement call (especially where the
 **Chose:** the package, as `"clinicslot-shared": "file:../shared"` in both apps (a link, no copy): the files import each other and are imported by name (`clinicslot-shared`, `clinicslot-shared/common`), which works in Node and in Angular with no `.ts` in a path, so the contracts can grow into `common`, `auth`, `users`, `doctors` and `appointments` behind one `index.ts` before Part B adds more. Tried on a throwaway copy first: Node runs it through the link, `tsc`, the 140 backend and 20 frontend tests and `ng build` pass, and the Angular bundle is unchanged (272.02 kB initial, same chunks). A side-by-side run of the old file and the new package gave the same result and message for 276 inputs.
 **Rejected:** one file with relative imports, because it cannot grow past one file (D-023); workspaces, because they still change the install steps and lockfiles for everyone who runs the README.
 **Revisit when:** a third app appears or `postinstall` is skipped in a reviewer's setup (then workspaces).
+
+### D-025 The frontend follows the coding-rules skill: OnPush, per-page stores, Promises (2026-11-28)
+**Options:** keep `Eager`, state in the components, `ngModel` and `subscribe` · adopt the skill's frontend rules before Part B · adopt them after Part B
+**Chose:** before Part B, so reschedule, waitlist and the notification bell are built on it. `OnPush` on every component (the lint rule is on again), state in a store the page provides (`AppointmentsStore`, `BookStore`; polling and state end with the page, so there is nothing to reset on logout), requests as Promises with RxJS only for the doctor search, the latest-wins free times and the 15 s poll, reactive forms, presentational components with `input()` and `output()`, a Retry button for temporary errors (no connection, 5xx), `returnUrl` after login, and every template in its own `.html` file (`templateUrl`). The behaviour is unchanged: the same specs pass.
+**Rejected:** after Part B, because the new screens would be built twice; root-level stores, because they must be reset on logout (skill rule 3); a Retry on a failed cancel or booking, because the form stays open and pressing the same button is the retry.
+**Revisit when:** two pages must share state (then a root store with a reset in `logout`). This replaces the `Eager` line of D-006 and the lint switch in D-017.
+
+### D-026 Tailwind CSS 4 for the frontend styles (2026-11-28)
+**Options:** plain CSS in each component and one `styles.css` · Tailwind CSS 4 through PostCSS · a component library such as Angular Material
+**Chose:** Tailwind 4 (`tailwindcss`, `@tailwindcss/postcss`, one `.postcssrc.json`), because the owner asked for it and it removes the per-component `styles:` blocks. The colours and the font are `@theme` tokens in `styles.css` (the look is unchanged), and six `@utility` classes (`btn`, `btn-secondary`, `btn-danger`, `btn-link`, `field-input`, `panel`) hold what repeats.
+**Rejected:** plain CSS, because each component repeated the same rules; a component library, because it would change the look and add weight for no requirement.
+**Revisit when:** the design changes (the theme in `styles.css` is the one place to edit).
 
 ## With more time
 To be filled in at the end of the work.

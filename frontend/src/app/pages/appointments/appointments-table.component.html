@@ -1,0 +1,39 @@
+<table class="w-full border-collapse border border-line bg-surface">
+  <thead>
+    <tr class="text-sm text-muted">
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">When</th>
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Doctor</th>
+      @if (showPatient()) {
+        <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Patient</th>
+      }
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Status</th>
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold"><span class="sr-only">Actions</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of rows(); track row.appointment._id) {
+      <tr [class.text-muted]="row.appointment.status !== 'booked'">
+        <td class="border-b border-line px-3 py-2.5 align-top">{{ row.when }}</td>
+        <td class="border-b border-line px-3 py-2.5 align-top">
+          {{ row.appointment.doctor.name }}<br /><small>{{ row.appointment.doctor.specialty }}</small>
+        </td>
+        @if (showPatient()) {
+          <td class="border-b border-line px-3 py-2.5 align-top">{{ row.appointment.patient.name }}</td>
+        }
+        <td class="border-b border-line px-3 py-2.5 align-top">{{ row.appointment.status }}</td>
+        <td class="border-b border-line px-3 py-2.5 align-top">
+          @if (row.canCancel) {
+            <app-cancel-action
+              [sending]="cancellingId() === row.appointment._id"
+              (confirm)="cancelRequest.emit({ id: row.appointment._id, reason: $event })"
+            />
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="5" class="px-3 py-2.5 text-sm text-muted">No appointments yet. <a routerLink="/book" class="text-accent underline">Book one</a>.</td>
+      </tr>
+    }
+  </tbody>
+</table>
