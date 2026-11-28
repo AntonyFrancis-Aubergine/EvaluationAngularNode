@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
-import type { AppointmentStatus, IAppointment } from '../models/Appointment.ts';
+import type { AppointmentStatus } from '../models/Appointment.ts';
 import Doctor from '../models/Doctor.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
@@ -28,14 +28,6 @@ interface AppointmentBody {
 }
 
 type DoctorHours = Pick<IDoctor, 'name' | 'workStart' | 'workEnd' | 'slotMinutes'>;
-
-type LeanDoc<T> = T & { _id: Types.ObjectId };
-
-// listAppointments swaps the doctor and patient ids for their documents, so it is typed as it ends up.
-type ListedAppointment = Omit<LeanDoc<IAppointment>, 'doctor' | 'patient'> & {
-  doctor: LeanDoc<IDoctor> | null;
-  patient: LeanDoc<IUser> | null;
-};
 
 const isStaff = (user: Pick<IUser, 'role'>) => user.role === 'receptionist' || user.role === 'admin';
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -146,24 +138,18 @@ async function listAppointments(actor: Actor, query: { status?: unknown }) {
     filter.status = query.status as AppointmentStatus;
   }
 
-  const appointments = (await Appointment.find(filter)
+  // The doctor and the patient come back in one lookup each, and the patient is limited to name and email.
+  return Appointment.find(filter)
     .sort({ startsAt: 1 })
-    .lean()) as unknown as ListedAppointment[];
-  // FIXME(rule 7): swaps the ids for whole user documents (passwordHash leaks to every reader) and runs two queries per appointment
-  for (const appointment of appointments) {
-    appointment.doctor = await Doctor.findById(appointment.doctor).lean();
-    appointment.patient = await User.findById(appointment.patient).lean();
-  }
-  return appointments;
+    .populate('doctor')
+    .populate('patient', 'name email')
+    .lean();
 }
 
-// FIXME(rule 7): no ownership check, so any logged-in user can open any appointment, reason included
 async function getAppointment(actor: Actor, id: string) {
-  const appointment = await Appointment.findById(id)
-    .populate('doctor')
-    .populate('patient', 'name email');
-  if (!appointment) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
-  return appointment;
+  // Same rule as cancelling and editing: a patient gets their own appointment, staff get any, anyone else gets a 404.
+  const appointment = await findManageable(actor, id);
+  return appointment.populate([{ path: 'doctor' }, { path: 'patient', select: 'name email' }]);
 }
 
 async function findManageable(actor: Actor, id: string) {

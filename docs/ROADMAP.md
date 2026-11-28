@@ -35,9 +35,26 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 **Gate 3:** the explain-back quiz was deferred by the developer, for time (2026-11-28); the three questions stay open to answer later.
 **Also resolved by this task:** the backlog item "Falls back to a known JWT secret when `JWT_SECRET` is unset".
 
+### [M1-T1] Rule 7: Privacy
+**Story:** As a patient, I can see and manage only my own appointments, and my visit reason stays private to me and the clinic staff, so that no other patient can read my data.
+**Acceptance** (each names its evidence):
+- [x] A patient who opens another patient's appointment by id gets 404, while the owner and staff still get 200 → `backend/tests/privacy.test.js › "a patient cannot open another patient's appointment by id"`, `› "the owner and staff can open an appointment by id"` — both tests pass; the first failed with `expected 200 to be 404` before the fix (2026-11-28)
+- [x] A patient cannot change another patient's visit reason, and a patient cannot book for someone else by sending a `patientId` → `› "a patient cannot change another patient's visit reason"`, `› "a patient cannot book for someone else by sending a patientId"` — both pass (guards: they passed before the fix too) (2026-11-28)
+- [x] Staff see all appointments, and a patient sees only their own → `› "staff see all appointments"`, and the existing `tests/appointments.test.js › "a patient only sees their own appointments"` — both pass (guards) (2026-11-28)
+- [x] The free-slots response carries no `bookedBy` and no `reason`, and a reason is never visible to another patient through any endpoint → `› "the free-slots response carries no names or reasons"`, `› "another patient never sees a visit reason through any endpoint"` — both tests failed before the fix (the reason text was in another patient's response) and pass now (2026-11-28)
+- [x] The appointment lists embed only a patient's `_id`, `name` and `email`, never `passwordHash` → `› "the appointment lists carry no passwordHash"` — failed before the fix (9 fields instead of 3), passes now; the query-count test failed with 7 lookups for 3 appointments and passes with 3 (2026-11-28)
+- [x] Login, `/me` and `PATCH /users/me` return a user without `passwordHash` → `› "login, /me and PATCH /users/me carry no passwordHash"` — failed before the fix (the login body contained `passwordHash`), passes now; login still works against the stored hashes (2026-11-28)
+**Threat check:**
+- Who may call this? Any logged-in user. An appointment is for its patient and for staff only, and the patients list is staff only.
+- What happens with concurrent or duplicate calls? Not applicable: these are read paths. The reason edit is a single write by the owner or staff.
+- Which inputs does the client control, and which must the server own? The client sends the appointment id in the URL and, for a booking, a `patientId` (ignored for patients). The server owns the patient (from the token), the role and the status.
+- What could the response leak? Another patient's name and reason (free-slots, get-by-id) and every user's `passwordHash` (lists, login, `/me`, `PATCH /users/me`). Each is a defect below.
+**Status:** Done
+**Gate:** the explain-back quiz for this rule is open; the developer may answer later.
+
 ### Part A rules (fix what's broken, one business rule at a time)
-Each rule runs the same loop: walkthrough (read-only), a comment-only `FIXME` commit, then test-first fixes (failing test commit, then fix commit with its `FINDINGS.md` entry), then close. Two gates per rule: after the walkthrough and after the fixes. No `FIXME` may remain at the end. Order: 7, 3, 2, 4, 5+8, 6, 1 with the cross-cutting items, frontend. The rule numbers and wording are those of `docs/problem_statement.md`. The defects for each rule are in the Backlog below.
-- [ ] **Rule 7: Privacy** — patients see and manage only their own appointments, staff see all, and a visit reason is private to the patient and staff
+Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the comment-only `FIXME` markers plus all the failing tests for the rule, (2) all the fixes with their `FINDINGS.md` entries and the docs updates. Then close. Two gates per rule: after the walkthrough and after the fixes. No `FIXME` may remain at the end. Order: 7, 3, 2, 4, 5+8, 6, 1 with the cross-cutting items, frontend. The rule numbers and wording are those of `docs/problem_statement.md`. The defects for each rule are in the Backlog below.
+- [x] **Rule 7: Privacy** — patients see and manage only their own appointments, staff see all, and a visit reason is private to the patient and staff (done 2026-11-28: 4 defects fixed test first, see `FINDINGS.md`)
 - [ ] **Rule 3: Clinic time in, profile time out** — API times are clinic time (Asia/Kolkata); elsewhere times show in the user's profile time zone
 - [ ] **Rule 2: Working hours and slots** — appointments start on the doctor's slot grid, inside working hours
 - [ ] **Rule 4: Back-to-back appointments are allowed** — one ending at 11:00 and another starting at 11:00 with the same doctor do not conflict
@@ -63,7 +80,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 2. **Slots ending before 10:00 are refused** (rule 2) → `backend/src/services/appointments.ts:53-55` (the hour is not zero-padded, so `"9:30" > "17:00"` as strings).
 3. **Appointments list ignores the profile timezone** (rule 3, seen with Meera, Europe/London) → `frontend/src/app/pages/appointments/appointments.component.ts:42` (`date` pipe with no timezone).
 4. **Times depend on the server's timezone** (rule 3; under UTC, booking and availability break) → `backend/src/services/time.ts:8` (`new Date("…T10:30:00")` is read in the server's zone, not Asia/Kolkata), also used at `backend/src/services/availability.ts:21` and `:34`.
-5. **Free-slots API sends other patients' names and reasons** (rule 7: privacy) → `backend/src/services/availability.ts:40-41` (`bookedBy`, `reason`).
+5. **Free-slots API sends other patients' names and reasons** (rule 7: privacy). **Fixed** in M1-T1; see `FINDINGS.md`.
 6. **Appointments refresh keeps running after leaving the page** (frontend) → `frontend/src/app/pages/appointments/appointments.component.ts:95-109` (the `interval` subscription is never unsubscribed).
 7. **No frontend tests, so `npm test` fails** → tracked as M1-T0, not as a separate defect.
 8. **Past appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.ts:115`.
@@ -73,9 +90,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 `/bug-fix` must reproduce one before fixing it.
 - Expired tokens are still accepted → `backend/src/middleware/auth.ts:21` (`ignoreExpiration: true`).
 - `PATCH /api/users/me` copies the whole request body onto the user, so a patient may be able to set their own `role` → `backend/src/routes/users.ts:12`.
-- Login, `GET /api/auth/me` and `PATCH /api/users/me` return the whole user document, including `passwordHash` → `backend/src/routes/auth.ts:19`, `routes/auth.ts:24`, `routes/users.ts:14`.
-- `GET /api/appointments/:id` has no ownership check, so a patient can read another patient's appointment and visit reason → `backend/src/services/appointments.ts:159-165`. **Reproduced** on the dev server during the routes check: Asha, a patient, fetched Meera's appointment by id and got 200 with the `reason` field. This breaks rules 7 and 8.
-- `GET /api/appointments` returns full patient user documents (including `passwordHash`) and makes two extra queries per appointment, with no pagination → `backend/src/services/appointments.ts:149-155`.
+- `GET /api/appointments` has no pagination, so the list grows with every appointment ever made → `backend/src/services/appointments.ts:142` (`listAppointments`). The leak and the extra queries were fixed in M1-T1.
 - Booking reads, checks in JavaScript, then writes, so two parallel requests can take the same slot or exceed the 3-appointment limit → `backend/src/services/appointments.ts:115-139`.
 - Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.ts:16`.
 - `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.ts:98-99` (seen during the Express 5 check; same result on Express 4).

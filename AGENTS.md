@@ -22,6 +22,7 @@ Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.e
 - New code follows the conventions below and mirrors the nearest existing example of the same kind.
 - **Branch:** all work happens on `submission/jaymin`. Never commit to `main`. Commit as you go and never squash: reviewers read the history.
 - **Test first:** for every bug, the commit with the failing test comes before the commit with the fix.
+- **Commits for Part A:** two per business rule. The first has the comment-only `FIXME(rule N)` markers and all the failing tests for the rule; the second has all the fixes with their `FINDINGS.md` entries and the docs updates. The tests always come before the fixes. (Rule 7 has three commits: markers, tests, fixes.)
 - Every change to the base (these rules, the skills, the stack) gets an entry in `DECISIONS.md`.
 
 ## Project files
@@ -55,7 +56,7 @@ One file per purpose. Skills read these paths; never create a second file for th
 - Every route declares who may call it: `authenticate`, `requireRole(...)`, or a `// public` comment.
 - The server owns `patient` (for patient bookings), `createdBy`, `status`, `role`, ids and timestamps. Never copy a request body onto a document.
 - Ownership and role checks happen in the service, scoped by the acting user, never by an id the client sent. Return 404 for another patient's appointment.
-- Responses are built explicitly. Never return a raw user document: no `passwordHash`, and a visit `reason` goes only to its patient and staff.
+- Never return a raw user document: no `passwordHash`. This is enforced in `backend/src/models/User.ts` (`select: false`, and the hash is stripped when a user is turned into JSON); only login selects it, to check the password. A visit `reason` goes only to its patient and staff, and an appointment can be opened only by its patient or by staff (404 for anyone else).
 - Contested writes (booking, reschedule, waitlist promotion) must be atomic: one guarded write or a transaction (the replica set supports transactions). Never read, check in JavaScript, then write.
 - Don't assume existing tests are right. Check each against the business rules before relying on it.
 - Tests must not depend on the machine's timezone or on today's date.

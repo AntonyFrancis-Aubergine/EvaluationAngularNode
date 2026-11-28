@@ -1,7 +1,6 @@
 import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { IDoctor } from '../models/Doctor.ts';
-import type { IUser } from '../models/User.ts';
 import { HttpError } from '../errors.ts';
 import { DATE_RE, toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
 
@@ -11,8 +10,6 @@ interface DaySlot {
   time: string;
   startsAt: string;
   available: boolean;
-  bookedBy: string | undefined;
-  reason: string | undefined;
 }
 
 async function dayAvailability(doctor: DoctorHours, date: string) {
@@ -25,7 +22,7 @@ async function dayAvailability(doctor: DoctorHours, date: string) {
     doctor: doctor._id,
     status: 'booked',
     startsAt: { $gte: dayStart, $lt: dayEnd },
-  }).populate<{ patient: Pick<IUser, 'name'> }>('patient', 'name');
+  });
 
   const now = new Date();
   const slots: DaySlot[] = [];
@@ -37,9 +34,6 @@ async function dayAvailability(doctor: DoctorHours, date: string) {
       time,
       startsAt: startsAt.toISOString(),
       available: !taken && startsAt > now,
-      // FIXME(rule 7): bookedBy and reason are sent to every logged-in user
-      bookedBy: taken ? taken.patient.name : undefined,
-      reason: taken ? taken.reason : undefined,
     });
   }
   return { date, slots };

@@ -27,13 +27,21 @@ const userSchema = new mongoose.Schema<IUser, UserModel, IUserMethods>(
   {
     name: { type: String, required: true, trim: true, maxlength: 100 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    // FIXME(rule 7): returned by default, so every response that contains a user leaks the hash
-    passwordHash: { type: String, required: true },
+    // Not returned by any query unless it asks for it with select('+passwordHash'); only login does.
+    passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'patient' },
     timezone: { type: String, default: 'Asia/Kolkata' },
   },
   { timestamps: true },
 );
+
+// Even when a query did ask for the hash, a user is never turned into JSON with it.
+userSchema.set('toJSON', {
+  transform: (_doc, ret) => {
+    Reflect.deleteProperty(ret, 'passwordHash');
+    return ret;
+  },
+});
 
 userSchema.methods.checkPassword = function checkPassword(this: IUser, password: string) {
   return bcrypt.compare(password, this.passwordHash);

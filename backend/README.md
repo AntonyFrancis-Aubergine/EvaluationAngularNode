@@ -57,10 +57,10 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 | `PATCH /api/users/me` | logged in | update the current user |
 | `GET /api/users/patients` | staff | patients, to pick one when booking for them |
 | `GET /api/doctors?q=` | logged in | active doctors, optionally filtered by name |
-| `GET /api/doctors/:id/availability?date=YYYY-MM-DD&days=N` | logged in | the doctor's slots for one or more days |
-| `GET /api/appointments?status=` | logged in | patients get their own, staff get all |
+| `GET /api/doctors/:id/availability?date=YYYY-MM-DD&days=N` | logged in | the doctor's slots for one or more days. A slot is `time`, `startsAt` and `available`, never who booked it or why. |
+| `GET /api/appointments?status=` | logged in | patients get their own, staff get all. Each carries its doctor and the patient's `_id`, `name` and `email`. |
 | `POST /api/appointments` | logged in | book `{ doctorId, date, time, reason }`. Staff also send `patientId`. |
-| `GET /api/appointments/:id` | logged in | one appointment |
+| `GET /api/appointments/:id` | its patient or staff | one appointment. Anyone else gets a 404. |
 | `PATCH /api/appointments/:id` | logged in | change the visit reason |
 | `POST /api/appointments/:id/cancel` | logged in | cancel, with an optional `reason` |
 
