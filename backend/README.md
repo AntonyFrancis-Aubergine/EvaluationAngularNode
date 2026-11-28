@@ -28,7 +28,7 @@ Read from `.env` (copied from `.env.example`) or from the real environment. Node
 | `MONGO_URL` | The development database | `mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true` |
 | `MONGO_URL_TEST` | The database the tests use | `…/clinicslot_test?replicaSet=rs0&directConnection=true` |
 | `JWT_SECRET` | Signing login tokens | none: it is required. The server refuses to start without it, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. |
-| `CLINIC_TZ` | The clinic's time zone. Keep it `Asia/Kolkata`: converting API times uses a fixed +05:30 offset (D-020), so another value would make times read back wrongly. | `Asia/Kolkata` |
+| `CLINIC_TZ` | The clinic's time zone. It is fixed: API times are converted with a +05:30 offset (D-020), so the server refuses to start with any value other than `Asia/Kolkata`. | `Asia/Kolkata` |
 | `CORS_ORIGIN` | The one browser origin allowed to call the API | `http://localhost:4200` |
 
 ## Scripts
@@ -62,8 +62,8 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 | `GET /api/appointments?status=` | logged in | patients get their own, staff get all. Each carries its doctor and the patient's `_id`, `name` and `email`. |
 | `POST /api/appointments` | logged in | book `{ doctorId, date, time, reason }`. Staff also send `patientId`. |
 | `GET /api/appointments/:id` | its patient or staff | one appointment. Anyone else gets a 404. |
-| `PATCH /api/appointments/:id` | logged in | change the visit reason |
-| `POST /api/appointments/:id/cancel` | logged in | cancel, with an optional `reason` |
+| `PATCH /api/appointments/:id` | its patient or staff | change the visit reason of an upcoming appointment (400 `ALREADY_STARTED` once it has started) |
+| `POST /api/appointments/:id/cancel` | its patient or staff | cancel an upcoming appointment, with an optional `reason` (400 `NOT_ACTIVE` if it is not booked, 400 `ALREADY_STARTED` once it has started) |
 
 Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (Asia/Kolkata). The staff roles are receptionist and admin.
 

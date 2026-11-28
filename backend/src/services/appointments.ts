@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
-import type { AppointmentStatus } from '../models/Appointment.ts';
+import type { AppointmentStatus, IAppointment } from '../models/Appointment.ts';
 import Doctor from '../models/Doctor.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
@@ -218,29 +218,34 @@ async function findManageable(actor: Actor, id: string) {
   return appointment;
 }
 
-// FIXME(lifecycle): reads, checks the status in JavaScript, then saves, so two cancels at the same moment both succeed; and an appointment that has already started can still be cancelled
-async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody) {
-  const appointment = await findManageable(actor, id);
-  if (appointment.status !== 'booked') {
-    throw new HttpError(400, 'NOT_ACTIVE', 'Only booked appointments can be cancelled.');
-  }
-  appointment.status = 'cancelled';
-  appointment.cancelReason = readReason(body.reason);
-  appointment.cancelledBy = actor._id;
-  appointment.cancelledAt = new Date();
-  await appointment.save();
-  return appointment;
+// Changes an appointment that is still upcoming (booked and not started yet) in one conditional write, so two requests at the
+// same moment cannot both succeed. When nothing matched, a second read says why (A-007).
+async function changeUpcoming(actor: Actor, id: string, changes: Partial<IAppointment>, done: 'cancelled' | 'edited') {
+  await findManageable(actor, id); // a 404 for anyone who may not manage it
+  const updated = await Appointment.findOneAndUpdate(
+    { _id: id, status: 'booked', startsAt: { $gt: new Date() } },
+    { $set: changes },
+    { new: true },
+  );
+  if (updated) return updated;
+
+  const current = await findManageable(actor, id);
+  if (current.status !== 'booked') throw new HttpError(400, 'NOT_ACTIVE', `Only booked appointments can be ${done}.`);
+  throw new HttpError(400, 'ALREADY_STARTED', 'That appointment has already started.');
 }
 
-// FIXME(lifecycle): the reason of an appointment that has already started can still be edited
+async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody) {
+  const cancelReason = readReason(body.reason);
+  return changeUpcoming(
+    actor,
+    id,
+    { status: 'cancelled', cancelReason, cancelledBy: actor._id, cancelledAt: new Date() },
+    'cancelled',
+  );
+}
+
 async function updateReason(actor: Actor, id: string, body: AppointmentBody) {
-  const appointment = await findManageable(actor, id);
-  if (appointment.status !== 'booked') {
-    throw new HttpError(400, 'NOT_ACTIVE', 'Only booked appointments can be edited.');
-  }
-  appointment.reason = readReason(body.reason);
-  await appointment.save();
-  return appointment;
+  return changeUpcoming(actor, id, { reason: readReason(body.reason) }, 'edited');
 }
 
 export {

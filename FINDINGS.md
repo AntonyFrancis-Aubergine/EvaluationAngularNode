@@ -155,3 +155,31 @@ Defects found and fixed in Part A, one entry per defect, newest at the bottom. L
 - Fix: a validator on `workEnd` requires it to be after `workStart`.
 - Verified by: `backend/tests/input.test.js › "workEnd before workStart is refused"` and `› "workEnd equal to workStart is refused"` (both failed: the doctor was created). The guard `› "ordinary working hours are accepted"` passed before and after.
 - Existing data: none affected; the four seeded doctors have valid hours.
+
+### Two cancels at the same moment both succeed
+- Symptom: when a patient and the front desk (or two tabs) cancel the same appointment at the same moment, both get a 200, and the second overwrites who cancelled it and why. Four of six simultaneous cancels succeeded in a test. With Part B this would also promote someone from the waitlist and send notifications twice.
+- Root cause: `cancelAppointment` in `backend/src/services/appointments.ts:222-232` reads the appointment, checks `status` in JavaScript, then saves, as separate steps, so simultaneous requests all see "booked". This is the same read-check-write pattern the `AGENTS.md` judgment rule forbids for contested writes.
+- Fix: cancelling is one conditional update (`changeUpcoming`: match `status: 'booked'` and a start in the future, then set the new values), so only one request can match; the others get 400 `NOT_ACTIVE`.
+- Verified by: `backend/tests/lifecycle.test.js › "six cancels at the same moment: exactly one succeeds, the rest get 400 NOT_ACTIVE"`, which failed before the fix (`[200, 200, 200, 200, 400, 400]`) and passes after it, in 5 runs in a row. The guards `› "cancelling an upcoming appointment records who cancelled it and why"` and `› "cancelling twice one after the other: the second is 400 NOT_ACTIVE"` passed before and after.
+- Existing data: none affected.
+
+### An appointment that has already started can still be cancelled or edited
+- Symptom: a booked appointment from 48 hours ago can be cancelled with a 200, and its reason can be changed, and the page still shows "Cancel…" on it. Nothing ever marks a past appointment as completed. Cancelling a past appointment frees a slot in the past, which the waitlist (Part B) would try to fill.
+- Root cause: `cancelAppointment` (`backend/src/services/appointments.ts:222`) and `updateReason` (`:236`) check only that the status is `booked`, never the start time.
+- Fix: both go through `changeUpcoming`, which also requires the start to be in the future; otherwise 400 `ALREADY_STARTED` (see A-007).
+- Verified by: `backend/tests/lifecycle.test.js › "an appointment that has already started cannot be cancelled"` and `› "the reason of an appointment that has already started cannot be edited"` (both failed with `expected 200 to be 400`). The guard `› "the reason of an upcoming appointment can be edited, and a cancelled one cannot"` passed before and after.
+- Existing data: the development database has 2 booked appointments in the past; they stay as they are and can no longer be cancelled.
+
+### A slot that overlaps a booked appointment is shown as free
+- Symptom: after a doctor's slot length changed from 30 to 20 minutes, the 10:20 slot showed as available although the 10:00–10:30 appointment overlaps it, and booking it gave a 409. The screen offered something booking refuses. This is in the rule 8 area (no double booking) and the same kind of mismatch as rule 6's free slots.
+- Root cause: `dayAvailability` in `backend/src/services/availability.ts:35` marks a slot taken only when an appointment starts at exactly the slot's start, while booking (`bookSlot`) refuses any overlap.
+- Fix: a slot is taken when any booked appointment overlaps it (`startsAt < slotEnd && endsAt > slotStart`), the same test booking uses, and the day's query now finds any appointment overlapping the day.
+- Verified by: `backend/tests/availability.test.js › "a slot that overlaps a longer appointment is not available"`, which failed before the fix (`expected true to be false`) and passes after it. The guard `› "the slot right after a booked one is still available"` passed before and after.
+- Existing data: none affected.
+
+### Changing `CLINIC_TZ` silently brings back the time-zone bug
+- Symptom: starting the server with `CLINIC_TZ` set to another zone works, but then every booking time is read wrongly: bookings are shifted or refused as outside hours, exactly the rule 3 defect. Nothing warns the operator. `CLINIC_TZ` is in `.env.example`, so it looks like a setting.
+- Root cause: `backend/src/config.ts:27` takes the zone from the environment, while `toInstant` in `backend/src/services/time.ts` converts with a fixed `+05:30` offset (D-020). Only half the code followed the variable.
+- Fix: the clinic zone is a constant in `config.ts`; `CLINIC_TZ` stays in `.env.example` (it is on the stable list) but a value other than `Asia/Kolkata` stops the server at startup with a clear message (see D-020).
+- Verified by: `backend/tests/config.test.js › "refuses a CLINIC_TZ other than Asia/Kolkata"` (failed: the server started) and the guard `› "starts with CLINIC_TZ=Asia/Kolkata, or without it, and the clinic zone is Asia/Kolkata"`, which passed before and after.
+- Existing data: none affected.

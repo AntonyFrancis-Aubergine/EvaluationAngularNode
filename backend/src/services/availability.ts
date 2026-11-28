@@ -23,7 +23,8 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
   const booked = await Appointment.find({
     doctor: doctor._id,
     status: 'booked',
-    startsAt: { $gte: dayStart, $lt: dayEnd },
+    startsAt: { $lt: dayEnd },
+    endsAt: { $gt: dayStart },
   });
 
   const now = new Date();
@@ -31,8 +32,9 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
   for (let m = opening; m + doctor.slotMinutes <= closing; m += doctor.slotMinutes) {
     const time = formatMinutes(m);
     const startsAt = toInstant(date, time);
-    // FIXME(lifecycle): only an appointment with exactly this start counts as taken, so a slot that overlaps a longer or shifted appointment is shown free and then refused
-    const taken = booked.find((a) => a.startsAt.getTime() === startsAt.getTime());
+    // Taken when any booked appointment overlaps the slot, the same test as booking (rules 4 and 8)
+    const slotEnd = new Date(startsAt.getTime() + doctor.slotMinutes * 60 * 1000);
+    const taken = booked.some((a) => a.startsAt < slotEnd && a.endsAt > startsAt);
     slots.push({
       time,
       startsAt: startsAt.toISOString(),

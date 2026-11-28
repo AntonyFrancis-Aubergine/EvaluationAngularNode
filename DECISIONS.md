@@ -150,7 +150,7 @@ The assignment asks for every assumption or judgement call (especially where the
 **Options:** server: a fixed `+05:30` offset · convert from `CLINIC_TZ` with `Intl` · a date library (Luxon, date-fns-tz). Frontend: Angular's date pipe with an offset · a formatter on `Intl` with the profile zone · a date library.
 **Chose:** server: a fixed `+05:30` offset, because the clinic is fixed at Asia/Kolkata and India has no daylight saving. Frontend: `Intl` with the profile zone, because the date pipe cannot take zone names like `Europe/London`.
 **Rejected:** the generic `Intl` conversion on the server (more than this project needs) and a library (a new dependency); on the frontend, the date pipe (offsets only) and a library (a new dependency for a ten-line helper).
-**Revisit when:** the clinic moves to a zone with daylight saving, or `CLINIC_TZ` really changes (then `toInstant` and `clinicParts` must follow it together).
+**Revisit when:** the clinic moves to a zone with daylight saving, or really changes zone (then `toInstant` and `clinicParts` must follow it together). `CLINIC_TZ` stays in `.env.example`, but `config.ts` fixes the zone and refuses to start with any other value.
 
 ### D-021 Keep `.js` entry points for the stable surface the brief names (2026-11-28)
 **Options:** leave only the `.ts` files (D-014) · one-line `.js` re-exports of the paths the brief and the original tests use · rename the source back to `.js`
@@ -178,6 +178,11 @@ The assignment asks for every assumption or judgement call (especially where the
 **Assumption:** `GET /api/doctors/:id/availability?days=N` accepts a whole number from 1 to 31 (one day when left out), and `GET /api/doctors?q=` takes one piece of text of at most 100 characters; anything else is a 400 `VALIDATION`. The brief only says `days=N` and `q`.
 **Evidence:** a patient can book at most 30 days ahead, so a month of days is enough, and `days=400` ran 400 database queries in one request. A list or an object as `q` made no sense and `q=(` crashed the search.
 **Revisit when:** reviewers' tooling asks for more than 31 days at once (raise `MAX_DAYS` in `services/availability.ts`).
+
+### A-007 An appointment that has started can no longer be cancelled or edited (2026-11-28)
+**Assumption:** once an appointment's start time has passed, nobody (patient or staff) can cancel it or change its reason; the answer is 400 `ALREADY_STARTED`. An upcoming one can be cancelled or edited while it is still booked. The brief does not say.
+**Evidence:** cancelling a started appointment "frees" a slot in the past, which Part B's waitlist would then try to fill and notify someone about. Nothing in the app ever marks an appointment `completed`, so a started one simply stays `booked`.
+**Revisit when:** the front desk needs to cancel a no-show after the start time (then allow staff only, and do not offer the slot to the waitlist).
 
 ## With more time
 To be filled in at the end of the work.

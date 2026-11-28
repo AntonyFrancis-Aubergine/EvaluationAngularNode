@@ -17,13 +17,19 @@ if (nodeEnv === 'production' && jwtSecret === PLACEHOLDER_SECRET) {
   throw new Error('JWT_SECRET is still the placeholder from .env.example. Set a real secret before running in production.');
 }
 
+// The clinic is fixed at Asia/Kolkata: time.ts converts with a fixed +05:30 offset (D-020). CLINIC_TZ stays in .env.example,
+// but any other value would silently bring back the rule 3 bug, so the server refuses to start with it.
+const CLINIC_TZ = 'Asia/Kolkata';
+if (process.env.CLINIC_TZ && process.env.CLINIC_TZ !== CLINIC_TZ) {
+  throw new Error(`CLINIC_TZ must be ${CLINIC_TZ}: the clinic's time zone is fixed. Remove it or set it to ${CLINIC_TZ}.`);
+}
+
 export default {
   port: Number(process.env.PORT) || 4000,
   mongoUrl:
     process.env.MONGO_URL ||
     'mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true',
   jwtSecret,
-  // FIXME(lifecycle): read from the environment, but time conversion only works for Asia/Kolkata (D-020), so any other value silently brings back the rule 3 bug
-  clinicTz: process.env.CLINIC_TZ || 'Asia/Kolkata',
+  clinicTz: CLINIC_TZ,
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4200',
 };
