@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import type { Appointment } from '../../core/models';
 import { environment } from '../../../environments/environment';
@@ -92,5 +93,68 @@ describe('AppointmentsComponent', () => {
 
     http.expectNone(`${environment.apiUrl}/appointments/a1/cancel`);
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('reason');
+  });
+
+  describe('polling and cancelling', () => {
+    const listUrl = `${environment.apiUrl}/appointments`;
+    afterEach(() => vi.useRealTimers());
+
+    it('stops polling when the page is destroyed', async () => {
+      vi.useFakeTimers();
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      http.expectOne(listUrl).flush([booked]);
+
+      await vi.advanceTimersByTimeAsync(15000);
+      http.expectOne(listUrl).flush([booked]); // still polling while the page is open
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(45000);
+
+      http.expectNone(listUrl);
+    });
+
+    it('keeps polling after a failed request, and clears the error when one succeeds', async () => {
+      vi.useFakeTimers();
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      const page: HTMLElement = fixture.nativeElement;
+      fixture.detectChanges();
+      http.expectOne(listUrl).flush('down', { status: 500, statusText: 'Server Error' });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(page.querySelector('[role="alert"]')).not.toBeNull();
+
+      await vi.advanceTimersByTimeAsync(15000);
+      http.expectOne(listUrl).flush([booked]);
+      fixture.detectChanges();
+
+      expect(page.textContent).toContain('Dr. Test');
+      expect(page.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('does not offer Cancel on an appointment that has already started', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      await fixture.whenStable();
+      http.expectOne(listUrl).flush([{ ...booked, startsAt: '2020-01-01T05:30:00.000Z', endsAt: '2020-01-01T06:00:00.000Z' }]);
+      await fixture.whenStable();
+
+      expect(fixture.nativeElement.querySelector('button.secondary')).toBeNull();
+    });
+
+    it('sends a cancel once, however many times the button is clicked', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      await fixture.whenStable();
+      http.expectOne(listUrl).flush([booked]);
+      await fixture.whenStable();
+
+      fixture.componentInstance.startCancel(booked);
+      fixture.componentInstance.confirmCancel(booked);
+      fixture.componentInstance.confirmCancel(booked);
+
+      http.expectOne(`${listUrl}/a1/cancel`); // throws if there are two
+    });
   });
 });

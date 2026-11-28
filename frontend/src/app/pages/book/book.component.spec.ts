@@ -86,4 +86,54 @@ describe('BookComponent', () => {
     http.expectNone((r) => r.method === 'POST' && r.url === `${environment.apiUrl}/appointments`);
     expect(component.error()).toContain('date');
   });
+
+  describe('slots and patients', () => {
+    const slotsOf = (time: string) => [{ time, startsAt: `2030-01-01T${time}:00.000Z`, available: true }];
+
+    it('shows the slots of the doctor you picked last, even if an earlier answer arrives late', async () => {
+      const fixture = TestBed.createComponent(BookComponent);
+      const http = TestBed.inject(HttpTestingController);
+      const component = fixture.componentInstance;
+      component.date = '2030-01-01';
+
+      component.pickDoctor({ ...doctor, _id: 'a'.repeat(24), name: 'Dr. A' });
+      component.pickDoctor({ ...doctor, _id: 'b'.repeat(24), name: 'Dr. B' });
+      const [first, second] = http.match((r) => r.url.includes('/availability'));
+      second.flush([{ date: '2030-01-01', slots: slotsOf('11:00') }]);
+      if (!first.cancelled) first.flush([{ date: '2030-01-01', slots: slotsOf('09:00') }]); // the late answer for Dr. A
+      await fixture.whenStable();
+
+      expect(component.slots().map((s) => s.time)).toEqual(['11:00']);
+    });
+
+    it('clears the chosen slot and the list when the date is cleared', async () => {
+      const fixture = TestBed.createComponent(BookComponent);
+      const component = fixture.componentInstance;
+      component.doctor.set(doctor);
+      component.slots.set(slotsOf('10:00'));
+      component.slot.set(slotsOf('10:00')[0]);
+      component.date = '';
+
+      component.loadSlots();
+      await fixture.whenStable();
+
+      expect(component.slot()).toBeNull();
+      expect(component.slots()).toEqual([]);
+    });
+
+    it('shows an error when the patients list cannot be loaded for staff', async () => {
+      localStorage.setItem(
+        'clinicslot.user',
+        JSON.stringify({ _id: 'u1', name: 'Desk', email: 'd@clinic.test', role: 'receptionist', timezone: 'Asia/Kolkata' }),
+      );
+      const fixture = TestBed.createComponent(BookComponent);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+
+      http.expectOne(`${environment.apiUrl}/users/patients`).flush('down', { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.error()).not.toBe('');
+    });
+  });
 });

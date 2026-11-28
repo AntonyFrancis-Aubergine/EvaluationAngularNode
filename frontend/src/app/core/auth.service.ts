@@ -45,6 +45,7 @@ export class AuthService {
 
   private readStoredUser(): User | null {
     const raw = localStorage.getItem(USER_KEY);
+    // FIXME(frontend): a stored user that is not valid JSON makes this throw, so the app fails at startup
     return raw ? (JSON.parse(raw) as User) : null;
   }
 }

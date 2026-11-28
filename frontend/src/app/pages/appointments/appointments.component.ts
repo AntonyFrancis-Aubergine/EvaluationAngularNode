@@ -47,6 +47,7 @@ const REFRESH_MS = 15000;
               }
               <td>{{ a.status }}</td>
               <td>
+                <!-- FIXME(frontend): Cancel is offered even after the appointment has started, which the API refuses -->
                 @if (a.status === 'booked') {
                   <div class="actions">
                   @if (cancelling() === a._id) {
@@ -93,6 +94,7 @@ export class AppointmentsComponent implements OnInit {
 
   ngOnInit(): void {
     // Keep the list fresh so staff see bookings made at the front desk
+    // FIXME(frontend): never unsubscribed, so it keeps polling after you leave the page, and one failed request ends the polling for good
     interval(REFRESH_MS)
       .pipe(
         startWith(0),
@@ -120,6 +122,7 @@ export class AppointmentsComponent implements OnInit {
     this.cancelling.set(a._id);
   }
 
+  // FIXME(frontend): nothing stops a second click while the first cancel is still being sent
   confirmCancel(a: Appointment): void {
     // The same contract the API checks with (shared/contracts.ts)
     const checked = check(reasonBody, { reason: this.cancelReason });

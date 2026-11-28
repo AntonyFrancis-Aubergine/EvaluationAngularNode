@@ -140,6 +140,7 @@ export class BookComponent implements OnInit {
       .subscribe({ next: (list) => this.doctors.set(list), error: (err) => this.error.set(errorMessage(err)) });
 
     if (this.auth.isStaff()) {
+      // FIXME(frontend): no error handler, so a failed patients request is silent
       this.api.patients().subscribe((list) => this.patients.set(list));
     }
   }
@@ -149,6 +150,7 @@ export class BookComponent implements OnInit {
     this.loadSlots();
   }
 
+  // FIXME(frontend): every request is kept, so a late answer for another doctor or date replaces the right slots; and clearing the date leaves the old slot chosen
   loadSlots(): void {
     const d = this.doctor();
     if (!d || !this.date) return;
