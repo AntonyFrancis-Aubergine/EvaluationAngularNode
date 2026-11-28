@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import type { OnInit } from '@angular/core';
 import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,14 +6,14 @@ import { interval, startWith, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
+import { formatWhen } from '../../core/format-time';
 import type { Appointment } from '../../core/models';
 
 const REFRESH_MS = 15000;
 
 @Component({
   selector: 'app-appointments',
-  // FIXME(rule 3): the date pipe in the "When" cell below uses the browser's time zone, not the user's profile time zone
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink],
   template: `
     <h1>{{ auth.isStaff() ? 'All appointments' : 'My appointments' }}</h1>
 
@@ -40,7 +39,7 @@ const REFRESH_MS = 15000;
         <tbody>
           @for (a of upcoming(); track a._id) {
             <tr [class.muted]="a.status !== 'booked'">
-              <td>{{ a.startsAt | date: 'EEE d MMM, HH:mm' }}</td>
+              <td>{{ when(a) }}</td>
               <td>{{ a.doctor.name }}<br /><small>{{ a.doctor.specialty }}</small></td>
               @if (auth.isStaff()) {
                 <td>{{ a.patient.name }}</td>
@@ -108,6 +107,11 @@ export class AppointmentsComponent implements OnInit {
           this.loading.set(false);
         },
       });
+  }
+
+  // Everywhere except the booking screen, a time shows on the user's profile time zone (rule 3)
+  when(a: Appointment): string {
+    return formatWhen(a.startsAt, this.auth.user()?.timezone ?? 'Asia/Kolkata');
   }
 
   startCancel(a: Appointment): void {

@@ -146,6 +146,12 @@ The assignment asks for every assumption or judgement call (especially where the
 **Rejected:** keeping both as they were, because the same reasoning appeared in both files and `DECISIONS.md` had grown to 33 KB; one merged file, because the brief names two files with different formats; editing the skills, because `bug-fix` copies the findings format from the `AGENTS.md` table "exactly", so changing that table is enough.
 **Revisit when:** the `start-project` template for `DECISIONS.md` is reused on a new repo (it still says "Consequence / revisit when").
 
+### D-020 Rule 3: how clinic time is converted and shown (2026-11-28)
+**Options:** server: a fixed `+05:30` offset · convert from `CLINIC_TZ` with `Intl` · a date library (Luxon, date-fns-tz). Frontend: Angular's date pipe with an offset · a formatter on `Intl` with the profile zone · a date library.
+**Chose:** server: a fixed `+05:30` offset, because the clinic is fixed at Asia/Kolkata and India has no daylight saving. Frontend: `Intl` with the profile zone, because the date pipe cannot take zone names like `Europe/London`.
+**Rejected:** the generic `Intl` conversion on the server (more than this project needs) and a library (a new dependency); on the frontend, the date pipe (offsets only) and a library (a new dependency for a ten-line helper).
+**Revisit when:** the clinic moves to a zone with daylight saving, or `CLINIC_TZ` really changes (then `toInstant` and `clinicParts` must follow it together); or a profile zone is validated on `PATCH /users/me` (today any string is accepted, and an unknown zone makes the formatter throw, see the ROADMAP rule 1 item).
+
 ## With more time
 To be filled in at the end of the work.
 

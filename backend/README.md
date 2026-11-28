@@ -28,7 +28,7 @@ Read from `.env` (copied from `.env.example`) or from the real environment. Node
 | `MONGO_URL` | The development database | `mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true` |
 | `MONGO_URL_TEST` | The database the tests use | `…/clinicslot_test?replicaSet=rs0&directConnection=true` |
 | `JWT_SECRET` | Signing login tokens | none: it is required. The server refuses to start without it, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. |
-| `CLINIC_TZ` | The clinic's time zone | `Asia/Kolkata` |
+| `CLINIC_TZ` | The clinic's time zone. Keep it `Asia/Kolkata`: converting API times uses a fixed +05:30 offset (D-020), so another value would make times read back wrongly. | `Asia/Kolkata` |
 | `CORS_ORIGIN` | The one browser origin allowed to call the API | `http://localhost:4200` |
 
 ## Scripts

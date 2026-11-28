@@ -3,10 +3,10 @@ import config from '../config.ts';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
-// Turns a clinic-local date ("2026-12-01") and time ("10:30") into a Date.
+// Turns a clinic-local date ("2026-12-01") and time ("10:30") into a Date, whatever zone the server runs in.
+// The clinic is fixed at Asia/Kolkata (UTC+05:30, no daylight saving). Anything that is not a real date and time gives an Invalid Date.
 function toInstant(date: string, time: string): Date {
-  // FIXME(rule 3): read in the server's time zone, not the clinic's, so every booked and listed slot shifts on a non-IST server
-  return new Date(`${date}T${time}:00`);
+  return new Date(`${date}T${time}:00+05:30`);
 }
 
 const partsFormatter = new Intl.DateTimeFormat('en-CA', {
