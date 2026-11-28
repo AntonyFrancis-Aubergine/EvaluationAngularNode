@@ -25,8 +25,24 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** editing the skill first, because the project files had to exist before we knew what the skill should say.
 **Consequence / revisit when:** the `coding-rules` skill is updated; then drop the version warning in `AGENTS.md`.
 
+### A-001 Target stack: the brief says Angular 22 / Express 5 / Mongoose 9 (2026-11-28)
+**Assumption:** the stack to deliver is Angular 22, Express 5 and Mongoose 9, as `docs/problem_statement.md` states. The repo shipped on Angular 19.2, Express 4.21 and Mongoose 8.9.
+**Evidence:** `docs/problem_statement.md` line 12 names Angular 22, Express 5 and Mongoose 9. The README says "Angular 19", so the two documents disagree. The assignment email asks for Node 22.22+ or 24.15+, which matches Angular 22's minimum Node version.
+**Consequence / revisit when:** the migration is done before any bug fix or feature. If the reviewers confirm the repo's own versions were intended, the migration commits can be dropped; the `baseline-original` tag marks where to return to.
+
+### D-003 Migrate the stack before fixing anything (2026-11-28)
+**Options:** fix bugs on the current stack · migrate first, then fix · migrate after Part A and B
+**Chose:** migrate first, from a tagged baseline (`baseline-original`, the original commit), in small steps that keep behaviour the same, with the tests green after each step — the brief names the newer stack, and bug tests and fixes should be written once, on the final tooling.
+**Rejected:** fixing first, because every test written for a bug would be ported to new tooling later; migrating last, because it could break fixed behaviour close to the deadline.
+**Consequence / revisit when:** no behaviour changes in this phase. Any defect noticed along the way goes to the ROADMAP backlog. If the migration takes more time than the 48-hour window allows, stop and fix bugs on whatever stack is working.
+
 ## With more time
 To be filled in at the end of the work.
 
 ## How AI tools were used
-Claude Code with a personal set of workflow skills (`start-project`, `new-task`, `bug-fix`, `check-milestone`, `commit-message`). Each task stops at approval gates, tests are written before fixes and committed separately, and the developer is quizzed on every diff before approving it. To be completed with specifics at the end of the work.
+I use Claude Code, together with a personal set of workflow skills (`start-project`, `new-task`, `bug-fix`, `check-milestone`, `commit-message`), throughout this project.
+
+- **Stack migration:** the steps were planned and executed with Claude Code. It proposed each step and ran the commands, and I reviewed every diff and approved each step before the next one started.
+- **Process:** work stops at approval gates, and tests are written before fixes and committed separately.
+
+I will add specifics for the bug fixes and features at the end of the work.
