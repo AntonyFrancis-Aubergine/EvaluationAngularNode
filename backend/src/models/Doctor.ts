@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-interface IDoctor {
+export interface IDoctor {
   name: string;
   specialty: string;
   workStart: string;

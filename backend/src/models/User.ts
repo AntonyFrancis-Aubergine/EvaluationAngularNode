@@ -6,7 +6,7 @@ const ROLES = ['patient', 'receptionist', 'admin'] as const;
 
 export type Role = (typeof ROLES)[number];
 
-interface IUser {
+export interface IUser {
   name: string;
   email: string;
   passwordHash: string;

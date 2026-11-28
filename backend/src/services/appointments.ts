@@ -1,17 +1,46 @@
+import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
+import type { AppointmentStatus, IAppointment } from '../models/Appointment.ts';
 import Doctor from '../models/Doctor.ts';
+import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
+import type { IUser, Role } from '../models/User.ts';
 import { HttpError } from '../errors.js';
-import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } from './time.js';
+import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
 const PATIENT_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const isStaff = (user) => user.role === 'receptionist' || user.role === 'admin';
-const pad = (n) => String(n).padStart(2, '0');
+// Who is making the request: any user document has these two fields.
+interface Actor {
+  _id: Types.ObjectId;
+  role: Role;
+}
 
-function validateSlot(doctor, startsAt, endsAt) {
+// Request bodies come from the client, so every field is typed unknown and checked below.
+interface AppointmentBody {
+  doctorId?: unknown;
+  patientId?: unknown;
+  date?: unknown;
+  time?: unknown;
+  reason?: unknown;
+}
+
+type DoctorHours = Pick<IDoctor, 'name' | 'workStart' | 'workEnd' | 'slotMinutes'>;
+
+type LeanDoc<T> = T & { _id: Types.ObjectId };
+
+// listAppointments swaps the doctor and patient ids for their documents, so it is typed as it ends up.
+type ListedAppointment = Omit<LeanDoc<IAppointment>, 'doctor' | 'patient'> & {
+  doctor: LeanDoc<IDoctor> | null;
+  patient: LeanDoc<IUser> | null;
+};
+
+const isStaff = (user: Pick<IUser, 'role'>) => user.role === 'receptionist' || user.role === 'admin';
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
   if (Number.isNaN(startsAt.getTime())) {
     throw new HttpError(400, 'INVALID_TIME', 'Pick a valid date and time.');
   }
@@ -37,7 +66,7 @@ function validateSlot(doctor, startsAt, endsAt) {
   }
 }
 
-function readSlotInput({ date, time }) {
+function readSlotInput({ date, time }: AppointmentBody) {
   if (typeof date !== 'string' || !DATE_RE.test(date)) {
     throw new HttpError(400, 'VALIDATION', 'date must look like 2026-12-01.');
   }
@@ -47,7 +76,7 @@ function readSlotInput({ date, time }) {
   return toInstant(date, time);
 }
 
-function readReason(reason) {
+function readReason(reason: unknown) {
   if (reason === undefined || reason === null) return '';
   if (typeof reason !== 'string' || reason.length > 500) {
     throw new HttpError(400, 'VALIDATION', 'reason must be text of 500 characters or fewer.');
@@ -55,7 +84,7 @@ function readReason(reason) {
   return reason.trim();
 }
 
-async function resolvePatient(actor, patientId) {
+async function resolvePatient(actor: Actor, patientId: unknown) {
   if (actor.role === 'patient') return actor._id;
   if (!patientId) throw new HttpError(400, 'VALIDATION', 'patientId is required when staff book.');
   const patient = await User.findById(patientId);
@@ -65,7 +94,7 @@ async function resolvePatient(actor, patientId) {
   return patient._id;
 }
 
-async function createAppointment(actor, body) {
+async function createAppointment(actor: Actor, body: AppointmentBody) {
   const doctor = await Doctor.findById(body.doctorId);
   if (!doctor || !doctor.active) throw new HttpError(404, 'NOT_FOUND', 'Doctor not found.');
 
@@ -110,13 +139,16 @@ async function createAppointment(actor, body) {
   });
 }
 
-async function listAppointments(actor, query) {
-  const filter = actor.role === 'patient' ? { patient: actor._id } : {};
-  if (typeof query.status === 'string' && Appointment.STATUSES.includes(query.status)) {
-    filter.status = query.status;
+async function listAppointments(actor: Actor, query: { status?: unknown }) {
+  const filter: { patient?: Types.ObjectId; status?: AppointmentStatus } =
+    actor.role === 'patient' ? { patient: actor._id } : {};
+  if (typeof query.status === 'string' && (Appointment.STATUSES as readonly string[]).includes(query.status)) {
+    filter.status = query.status as AppointmentStatus;
   }
 
-  const appointments = await Appointment.find(filter).sort({ startsAt: 1 }).lean();
+  const appointments = (await Appointment.find(filter)
+    .sort({ startsAt: 1 })
+    .lean()) as unknown as ListedAppointment[];
   for (const appointment of appointments) {
     appointment.doctor = await Doctor.findById(appointment.doctor).lean();
     appointment.patient = await User.findById(appointment.patient).lean();
@@ -124,7 +156,7 @@ async function listAppointments(actor, query) {
   return appointments;
 }
 
-async function getAppointment(actor, id) {
+async function getAppointment(actor: Actor, id: string) {
   const appointment = await Appointment.findById(id)
     .populate('doctor')
     .populate('patient', 'name email');
@@ -132,7 +164,7 @@ async function getAppointment(actor, id) {
   return appointment;
 }
 
-async function findManageable(actor, id) {
+async function findManageable(actor: Actor, id: string) {
   const appointment = await Appointment.findById(id);
   if (!appointment) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
   if (!isStaff(actor) && !appointment.patient.equals(actor._id)) {
@@ -141,7 +173,7 @@ async function findManageable(actor, id) {
   return appointment;
 }
 
-async function cancelAppointment(actor, id, body) {
+async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody) {
   const appointment = await findManageable(actor, id);
   if (appointment.status !== 'booked') {
     throw new HttpError(400, 'NOT_ACTIVE', 'Only booked appointments can be cancelled.');
@@ -154,7 +186,7 @@ async function cancelAppointment(actor, id, body) {
   return appointment;
 }
 
-async function updateReason(actor, id, body) {
+async function updateReason(actor: Actor, id: string, body: AppointmentBody) {
   const appointment = await findManageable(actor, id);
   if (appointment.status !== 'booked') {
     throw new HttpError(400, 'NOT_ACTIVE', 'Only booked appointments can be edited.');

@@ -1,7 +1,7 @@
 import express from 'express';
 import { asyncHandler } from '../errors.js';
 import { authenticate } from '../middleware/auth.js';
-import * as service from '../services/appointments.js';
+import * as service from '../services/appointments.ts';
 
 const router = express.Router();
 router.use(authenticate);

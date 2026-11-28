@@ -4,7 +4,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
 // Turns a clinic-local date ("2026-12-01") and time ("10:30") into a Date.
-function toInstant(date, time) {
+function toInstant(date: string, time: string): Date {
   return new Date(`${date}T${time}:00`);
 }
 
@@ -18,9 +18,15 @@ const partsFormatter = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
+interface ClinicParts {
+  date: string;
+  hour: number;
+  minute: number;
+}
+
 // Clinic-local calendar parts for an instant.
-function clinicParts(instant) {
-  const parts = Object.fromEntries(
+function clinicParts(instant: Date): ClinicParts {
+  const parts: Record<string, string> = Object.fromEntries(
     partsFormatter.formatToParts(instant).map((p) => [p.type, p.value]),
   );
   return {
@@ -30,24 +36,24 @@ function clinicParts(instant) {
   };
 }
 
-function minutesOf(hhmm) {
+function minutesOf(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }
 
-function formatMinutes(total) {
+function formatMinutes(total: number): string {
   const h = String(Math.floor(total / 60)).padStart(2, '0');
   const m = String(total % 60).padStart(2, '0');
   return `${h}:${m}`;
 }
 
-function addDays(date, days) {
+function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
-function todayInClinic() {
+function todayInClinic(): string {
   return clinicParts(new Date()).date;
 }
 

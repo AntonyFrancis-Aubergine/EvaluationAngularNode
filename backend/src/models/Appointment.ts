@@ -5,7 +5,7 @@ const STATUSES = ['booked', 'cancelled', 'completed'] as const;
 
 export type AppointmentStatus = (typeof STATUSES)[number];
 
-interface IAppointment {
+export interface IAppointment {
   doctor: Types.ObjectId;
   patient: Types.ObjectId;
   createdBy: Types.ObjectId;
