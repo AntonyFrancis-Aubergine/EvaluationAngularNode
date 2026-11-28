@@ -45,7 +45,9 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
 // Query values arrive as text (or an array of text) and are checked below, so they are typed unknown.
 async function availability(doctor: DoctorHours, query: { date?: unknown; days?: unknown }, actor: Pick<IUser, 'role'>) {
   const date = (query.date || todayInClinic()) as string;
+  // FIXME(input checks): only the shape is checked, so 2027-02-30 is accepted and means 2 March
   if (!DATE_RE.test(date)) throw new HttpError(400, 'VALIDATION', 'date must look like 2026-12-01.');
+  // FIXME(input checks): days is not checked: 0, 1.5 and text are accepted, and days=400 runs 400 queries in a row
   const days = Number(query.days) || 1;
 
   const result = [];

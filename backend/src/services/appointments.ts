@@ -64,6 +64,7 @@ function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
   }
 }
 
+// FIXME(input checks): the date is only checked for its shape, so 2027-02-30 books 2 March
 function readSlotInput({ date, time }: AppointmentBody) {
   if (typeof date !== 'string' || !DATE_RE.test(date)) {
     throw new HttpError(400, 'VALIDATION', 'date must look like 2026-12-01.');
@@ -85,6 +86,7 @@ function readReason(reason: unknown) {
 async function resolvePatient(actor: Actor, patientId: unknown) {
   if (actor.role === 'patient') return actor._id;
   if (!patientId) throw new HttpError(400, 'VALIDATION', 'patientId is required when staff book.');
+  // FIXME(input checks): patientId is not checked to be an id, so a bad value reaches the database and comes back as a 404
   const patient = await User.findById(patientId);
   if (!patient || patient.role !== 'patient') {
     throw new HttpError(400, 'VALIDATION', 'patientId must belong to a patient.');
@@ -93,6 +95,7 @@ async function resolvePatient(actor: Actor, patientId: unknown) {
 }
 
 async function createAppointment(actor: Actor, body: AppointmentBody) {
+  // FIXME(input checks): doctorId is not checked to be an id, so a missing or malformed one comes back as a 404, not a 400
   const doctor = await Doctor.findById(body.doctorId);
   if (!doctor || !doctor.active) throw new HttpError(404, 'NOT_FOUND', 'Doctor not found.');
 

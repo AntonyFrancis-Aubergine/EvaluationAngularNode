@@ -12,7 +12,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { q } = req.query;
     const filter: { active: boolean; name?: RegExp } = { active: true };
-    // the query value is expected to be text; checking that is the doctor-search item in the ROADMAP backlog
+    // FIXME(input checks): the query is turned straight into a regular expression, so q=( gives a 500, characters like . match anything, a list is accepted and a long pattern can be slow
     if (q) filter.name = new RegExp(q as string, 'i');
     const doctors = await Doctor.find(filter).sort({ name: 1 });
     res.json(doctors);
