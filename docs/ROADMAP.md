@@ -22,20 +22,16 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 ### [M1-T0] Foundation
 **Story:** As a developer, I can run one command per app to know it is healthy, so that every later task is checked the same way.
 **Acceptance** (each names its evidence):
-- [ ] `backend`: `npm run check` exists, runs lint and all tests, and passes → command output
-- [ ] `frontend`: `npm run check` exists, runs lint, a production build and the tests in headless Chrome, and passes (your pass-1 bug 7: today `ng test` crashes with TS18003 because there are no `*.spec.ts` files, so at least one real spec is needed) → command output
-- [ ] Both apps have a linter with the mechanical rules (backend: no unused variables, `eqeqeq`; frontend: no `any`, type-only imports) → `npm run lint` output in each app
-- [ ] The backend refuses to start with a clear message when `JWT_SECRET` is unset or still the placeholder (variable names in `.env.example` stay as they are, and the test run is not affected) → command output of a failing and a passing start
+- [ ] `backend`: `npm run lint` exists and passes (ESLint with typescript-eslint: the recommended rule sets, plus `no-explicit-any`, `consistent-type-imports` and `eqeqeq`), and `npm run check` runs lint, then the type check, then the tests, and passes. A throwaway file containing `any`, `==` and a type imported as a value is rejected by lint → command output of both
+- [ ] `frontend`: `npm run lint` exists and passes (typescript-eslint and angular-eslint TypeScript rules, plus `no-explicit-any` and `consistent-type-imports`), and `npm run check` runs lint, then the tests, then the production build, and passes. A throwaway file containing `any` is rejected by lint → command output of both
+- [ ] The backend refuses to start with a clear message when `JWT_SECRET` is unset, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. In development `change-me` still starts, so the README setup keeps working. Variable names in `.env.example` stay as they are → `backend/tests/config.test.js › "refuses to start without JWT_SECRET"`, `› "starts under NODE_ENV=test without JWT_SECRET"`, `› "starts in development with the .env.example value"`, `› "refuses the .env.example placeholder in production"`, `› "starts in production with a real secret"`
+- [ ] The `dotenv` dependency is gone, and Node loads `.env` instead, with the same behaviour as today: values in the real environment win over the file, and a missing `.env` does not crash tests or CI → `backend/tests/config.test.js › "reads values from a .env file in the working directory"`, `› "lets the real environment win over the .env file"`, `› "starts when there is no .env file"`
 **Threat check:**
-- Who may call this? Not applicable: tooling only, no routes change.
+- Who may call this? Not applicable: tooling and startup only, no routes change.
 - What happens with concurrent or duplicate calls? Not applicable.
-- Which inputs does the client control, and which must the server own? Not applicable. Env validation moves a secret from "silent default" to "required".
-- What could the response leak? Nothing. Startup errors must not print the secret.
-**Status:** Defined
-
-**Noted for M1-T0 Gate 1 (not yet in the acceptance list):** drop the `dotenv` dependency, because Node loads `.env` files itself. `dotenv` is used in one place: `backend/src/config.ts:1` (`import dotenv from 'dotenv'`, then `dotenv.config()` at line 3), plus `"dotenv": "16.4.7"` in `backend/package.json`. Node's built-ins are `process.loadEnvFile()` (called in `config.ts`, so the npm scripts stay the same) and the `--env-file` / `--env-file-if-exists` flags. A missing `.env` must not crash tests or CI, because `process.loadEnvFile()` throws when the file is absent. This fits next to the env-validation criterion above, so decide it there, and confirm the exact API on the minimum Node (22.22) when planning. The `.env.example` variable names must stay as they are.
-
-**Update after migration step 7:** `npm run check` now exists in both apps. The backend runs the type check and then the tests; the frontend runs the tests and then the production build. There is no lint step yet, so criteria 1 and 2 still need the linter from criterion 3 before they are met as written. The frontend has only 4 specs in 3 files, so many changes pass `check` (changing the "cannot reach the server" message is one example). Nothing above is ticked: the gate collects the evidence.
+- Which inputs does the client control, and which must the server own? Not applicable. Env validation moves the signing secret from "silent public default" to "required".
+- What could the response leak? Nothing. Startup errors must not print the secret, and the `change-me` placeholder is public anyway (it is in `.env.example`).
+**Status:** In progress
 
 ---
 
@@ -72,6 +68,7 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 - Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.ts:16`.
 - `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.ts:98-99` (seen during the Express 5 check; same result on Express 4).
 - `PATCH /api/users/me` with an email that another user already has returns 500 "Something went wrong" instead of a 400 or 409, because the unique-index error is not mapped in the error handler → `backend/src/middleware/error.ts:11-26`, triggered at `backend/src/routes/users.ts:13` (seen during the Mongoose 9 check; same result on Mongoose 8).
+- The tests drop the whole `MONGO_URL_TEST` database when they finish, so pointing that variable at the development database would wipe the development data → `backend/tests/helpers.js:22` (`dropDatabase`). Noticed during M1-T0; not part of it.
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
 
 ## Retros

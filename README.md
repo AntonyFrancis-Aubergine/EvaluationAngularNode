@@ -17,7 +17,7 @@ npm install
 npm run seed                         # demo users and doctors
 npm run dev                          # http://localhost:4000
 npm test                             # needs MongoDB running
-npm run check                        # type-check, then the tests
+npm run check                        # lint, type-check, then the tests
 
 cd ../frontend
 npm install

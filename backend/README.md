@@ -20,14 +20,14 @@ Every seeded account uses the password `password123`. The accounts are listed in
 
 ## Environment
 
-Read from `.env` (copied from `.env.example`) or from the real environment.
+Read from `.env` (copied from `.env.example`) or from the real environment. Node loads the `.env` in the folder you run the command from, and values already in the real environment win over the file.
 
 | Variable | Used for | Default when unset |
 |---|---|---|
 | `PORT` | Port the API listens on | `4000` |
 | `MONGO_URL` | The development database | `mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true` |
 | `MONGO_URL_TEST` | The database the tests use | `…/clinicslot_test?replicaSet=rs0&directConnection=true` |
-| `JWT_SECRET` | Signing login tokens | a built-in development secret. Always set your own. |
+| `JWT_SECRET` | Signing login tokens | none: it is required. The server refuses to start without it, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. |
 | `CLINIC_TZ` | The clinic's time zone | `Asia/Kolkata` |
 | `CORS_ORIGIN` | The one browser origin allowed to call the API | `http://localhost:4200` |
 
@@ -40,7 +40,8 @@ Read from `.env` (copied from `.env.example`) or from the real environment.
 | `npm run seed` | **Deletes all users, doctors and appointments** in the `MONGO_URL` database, then creates the demo data |
 | `npm test` | Runs the tests once with Vitest. Needs MongoDB running. |
 | `npx tsc --noEmit` | Type-checks `src/` (strict mode). It never writes files. |
-| `npm run check` | The type check, then the tests. It stops at the first failure, so run it before every commit. There is no lint step yet. |
+| `npm run lint` | ESLint over `src/` and `tests/`: no `any`, `import type` for types, `===`. |
+| `npm run check` | Lint, then the type check, then the tests. It stops at the first failure, so run it before every commit. |
 
 **The tests drop the whole `MONGO_URL_TEST` database when they finish.** Never point `MONGO_URL_TEST` at the development database. The test files run one at a time, because they share that database.
 
