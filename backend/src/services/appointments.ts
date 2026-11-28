@@ -149,6 +149,7 @@ async function listAppointments(actor: Actor, query: { status?: unknown }) {
   const appointments = (await Appointment.find(filter)
     .sort({ startsAt: 1 })
     .lean()) as unknown as ListedAppointment[];
+  // FIXME(rule 7): swaps the ids for whole user documents (passwordHash leaks to every reader) and runs two queries per appointment
   for (const appointment of appointments) {
     appointment.doctor = await Doctor.findById(appointment.doctor).lean();
     appointment.patient = await User.findById(appointment.patient).lean();
@@ -156,6 +157,7 @@ async function listAppointments(actor: Actor, query: { status?: unknown }) {
   return appointments;
 }
 
+// FIXME(rule 7): no ownership check, so any logged-in user can open any appointment, reason included
 async function getAppointment(actor: Actor, id: string) {
   const appointment = await Appointment.findById(id)
     .populate('doctor')

@@ -37,6 +37,7 @@ async function dayAvailability(doctor: DoctorHours, date: string) {
       time,
       startsAt: startsAt.toISOString(),
       available: !taken && startsAt > now,
+      // FIXME(rule 7): bookedBy and reason are sent to every logged-in user
       bookedBy: taken ? taken.patient.name : undefined,
       reason: taken ? taken.reason : undefined,
     });
