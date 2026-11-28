@@ -7,8 +7,8 @@ import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
 import { HttpError, isDuplicateKeyError } from '../errors.ts';
-import type { BookBody, ReasonBody } from '../../../shared/contracts.ts';
-import { PATIENT_WINDOW_DAYS } from '../../../shared/contracts.ts';
+import type { BookBody, ReasonBody } from 'clinicslot-shared';
+import { PATIENT_WINDOW_DAYS } from 'clinicslot-shared';
 import { toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;

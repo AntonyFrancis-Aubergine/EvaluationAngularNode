@@ -3,7 +3,7 @@ import Appointment from '../models/Appointment.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import type { IUser } from '../models/User.ts';
 import { isWithinBookingWindow } from './appointments.ts';
-import type { AvailabilityQuery } from '../../../shared/contracts.ts';
+import type { AvailabilityQuery } from 'clinicslot-shared';
 import { toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
 
 type DoctorHours = Pick<IDoctor, 'workStart' | 'workEnd' | 'slotMinutes'> & { _id: Types.ObjectId };
@@ -45,7 +45,7 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
   return { date, slots };
 }
 
-// The contract (shared/contracts.ts) has checked the query: `date` is a real date and `days` a whole number from 1 to 31.
+// The contract (clinicslot-shared) has checked the query: `date` is a real date and `days` a whole number from 1 to 31.
 async function availability(doctor: DoctorHours, query: AvailabilityQuery, actor: Pick<IUser, 'role'>) {
   const date = query.date ?? todayInClinic();
   const days = query.days === undefined ? 1 : Number(query.days);

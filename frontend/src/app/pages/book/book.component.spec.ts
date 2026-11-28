@@ -73,7 +73,7 @@ describe('BookComponent', () => {
     expect(input.max).toBe('');
   });
 
-  // The Angular app checks a booking with the same contract as the API (shared/contracts.ts) before it sends anything.
+  // The Angular app checks a booking with the same contract as the API (clinicslot-shared) before it sends anything.
   it('does not send a booking whose date is empty, and says why', async () => {
     const fixture = TestBed.createComponent(BookComponent);
     const http = TestBed.inject(HttpTestingController);

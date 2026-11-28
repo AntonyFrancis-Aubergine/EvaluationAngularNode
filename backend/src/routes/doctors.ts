@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/auth.ts';
 import { availability } from '../services/availability.ts';
 import { searchDoctors } from '../services/doctors.ts';
 import { parse } from '../validation.ts';
-import { availabilityQuery, searchQuery } from '../../../shared/contracts.ts';
+import { availabilityQuery, searchQuery } from 'clinicslot-shared';
 
 const router = express.Router();
 

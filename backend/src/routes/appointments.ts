@@ -2,7 +2,7 @@ import express from 'express';
 import { asyncHandler } from '../errors.ts';
 import { authenticate } from '../middleware/auth.ts';
 import { parse } from '../validation.ts';
-import { bookBody, reasonBody } from '../../../shared/contracts.ts';
+import { bookBody, reasonBody } from 'clinicslot-shared';
 import * as service from '../services/appointments.ts';
 
 const router = express.Router();

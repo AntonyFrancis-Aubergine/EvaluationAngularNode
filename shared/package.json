@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "The request contracts shared by the API and the Angular app (see contracts.ts and D-023)",
+  "exports": {
+    ".": "./index.ts",
+    "./common": "./common.ts",
+    "./auth": "./auth.ts",
+    "./users": "./users.ts",
+    "./doctors": "./doctors.ts",
+    "./appointments": "./appointments.ts"
+  },
+  "description": "The request contracts shared by the API and the Angular app (see index.ts and D-023, D-024)",
   "dependencies": {
     "zod": "4.6.7"
   },

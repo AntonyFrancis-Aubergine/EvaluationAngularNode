@@ -8,7 +8,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
 import type { Doctor, Slot, User } from '../../core/models';
-import { PATIENT_WINDOW_DAYS, bookBody, check } from '../../../../../shared/contracts';
+import { PATIENT_WINDOW_DAYS, bookBody, check } from 'clinicslot-shared';
 
 function clinicToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -191,7 +191,7 @@ export class BookComponent implements OnInit {
     const d = this.doctor();
     const s = this.slot();
     if (!d || !s) return;
-    // The same contract the API checks with (shared/contracts.ts), so a bad booking is stopped here with the same message.
+    // The same contract the API checks with (clinicslot-shared), so a bad booking is stopped here with the same message.
     const checked = check(bookBody, {
       doctorId: d._id,
       date: this.date,

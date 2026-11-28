@@ -2,7 +2,7 @@ import express from 'express';
 import User from '../models/User.ts';
 import { updateProfile } from '../services/users.ts';
 import { parse } from '../validation.ts';
-import { profileBody } from '../../../shared/contracts.ts';
+import { profileBody } from 'clinicslot-shared';
 import { asyncHandler } from '../errors.ts';
 import { authenticate, requireRole } from '../middleware/auth.ts';
 

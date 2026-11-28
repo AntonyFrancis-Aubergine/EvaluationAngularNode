@@ -1,4 +1,4 @@
-import type { BookBody } from '../../../../shared/contracts';
+import type { BookBody } from 'clinicslot-shared';
 
 export type Role = 'patient' | 'receptionist' | 'admin';
 export type AppointmentStatus = 'booked' | 'cancelled' | 'completed';
@@ -42,7 +42,7 @@ export interface Appointment {
   cancelReason?: string;
 }
 
-// A booking request is the API's contract (shared/contracts.ts)
+// A booking request is the API's contract (clinicslot-shared)
 export type NewAppointment = BookBody;
 
 export interface ApiError {

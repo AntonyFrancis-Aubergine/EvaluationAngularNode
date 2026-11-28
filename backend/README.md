@@ -67,7 +67,7 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 
 Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (Asia/Kolkata). The staff roles are receptionist and admin.
 
-Every request body and query is checked against a contract in [`../shared/contracts.ts`](../shared/contracts.ts) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same file is used by the Angular app (D-023).
+Every request body and query is checked against a contract in the [`clinicslot-shared`](../shared) package (`import { bookBody } from 'clinicslot-shared'`) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same package is used by the Angular app (D-023, D-024).
 
 ## Layout
 
@@ -78,7 +78,7 @@ src/
   db.ts            connect(url) and disconnect() (db.js re-exports it)
   config.ts        reads the environment
   errors.ts        HttpError and asyncHandler
-  validation.ts    parse(): checks a request body or query against a contract from ../shared/contracts.ts
+  validation.ts    parse(): checks a request body or query against a contract from the clinicslot-shared package (../shared)
   seed.ts          the demo data
   express.d.ts     types only: adds req.user to Express's Request
   models/          Mongoose models: User, Doctor, Appointment
@@ -91,7 +91,7 @@ scripts/           stress-booking.js, a check for double booking (see scripts/RE
 
 ## Notes
 
-- Imports use explicit `.ts` extensions, because Node runs the files directly. `npm install` here also installs `../shared` (the `postinstall` script), and `npm run lint` checks it too.
+- Imports use explicit `.ts` extensions, because Node runs the files directly. `clinicslot-shared` is a `file:../shared` dependency (a link, no copy), and `npm install` here also installs its own dependency (the `postinstall` script), and `npm run lint` checks it too.
 - Strict TypeScript is on. The decisions behind the TypeScript setup, and the few places that need a type assertion, are in D-014 in [DECISIONS.md](../DECISIONS.md).
 - The brief says reviewers import `src/app.js` and `src/db.js` (and the original tests also used the models and `services/time`). Those paths are one-line re-exports of the `.ts` files (`src/app.js`, `src/db.js`, `src/models/*.js`, `src/services/time.js`), so `import` and `require('./src/app.js')` both work in plain Node, and `tests/stable-surface.test.js` guards them (D-021). New code imports the `.ts` files directly. The package is `"type": "module"`, so a CommonJS `.js` test file will not run in it.
 - Booking goes through one guarded write, `bookSlot` in `services/appointments.ts` (D-022): a transaction that first writes the patient's and the doctor's records, plus a unique index on booked `(doctor, startsAt)`. `connect()` builds the indexes before the server starts, so a database that already holds two booked appointments for the same doctor and start time stops at startup with the index error; cancel one of each pair and start again.

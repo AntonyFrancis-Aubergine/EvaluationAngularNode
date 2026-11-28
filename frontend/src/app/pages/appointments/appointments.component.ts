@@ -9,7 +9,7 @@ import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
 import { formatWhen } from '../../core/format-time';
 import type { Appointment } from '../../core/models';
-import { check, reasonBody } from '../../../../../shared/contracts';
+import { check, reasonBody } from 'clinicslot-shared';
 
 const REFRESH_MS = 15000;
 
@@ -135,7 +135,7 @@ export class AppointmentsComponent implements OnInit {
   }
 
   confirmCancel(a: Appointment): void {
-    // The same contract the API checks with (shared/contracts.ts)
+    // The same contract the API checks with (clinicslot-shared)
     const checked = check(reasonBody, { reason: this.cancelReason });
     if (checked.error !== undefined) {
       this.error.set(checked.error);

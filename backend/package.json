@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "bcryptjs": "2.4.3",
+    "clinicslot-shared": "file:../shared",
     "cors": "2.8.5",
     "express": "5.3.0",
     "jsonwebtoken": "9.0.2",

@@ -9,9 +9,9 @@ import {
   profileBody,
   reasonBody,
   searchQuery,
-} from '../../shared/contracts.ts';
+} from 'clinicslot-shared';
 
-// The contracts in shared/contracts.ts describe every request the API takes, and the Angular app uses the same file.
+// The contracts in clinicslot-shared describe every request the API takes, and the Angular app uses the same package.
 // `check(schema, input)` gives `{ data }` for a good input and `{ error }` with a readable message for a bad one.
 const id = '64b64b64b64b64b64b64b64b';
 const booking = { doctorId: id, date: '2026-12-01', time: '10:30' };

@@ -13,7 +13,7 @@ docker compose up -d                 # MongoDB as a single-node replica set
 
 cd backend
 cp .env.example .env
-npm install                          # also installs shared/ (the Zod contracts both apps use)
+npm install                          # also installs shared/ (the clinicslot-shared package: the Zod contracts both apps use)
 npm run seed                         # demo users and doctors
 npm run dev                          # http://localhost:4000
 npm test                             # needs MongoDB running

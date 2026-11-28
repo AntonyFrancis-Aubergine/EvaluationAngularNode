@@ -2,7 +2,7 @@ import express from 'express';
 import User from '../models/User.ts';
 import { HttpError, asyncHandler } from '../errors.ts';
 import { parse } from '../validation.ts';
-import { loginBody } from '../../../shared/contracts.ts';
+import { loginBody } from 'clinicslot-shared';
 import { signToken, authenticate } from '../middleware/auth.ts';
 
 const router = express.Router();
