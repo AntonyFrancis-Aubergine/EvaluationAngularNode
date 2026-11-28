@@ -9,8 +9,16 @@ import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/error-message';
 import type { Doctor, Slot, User } from '../../core/models';
 
+const PATIENT_WINDOW_DAYS = 30;
+
 function clinicToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+}
+
+function clinicDayPlus(days: number): string {
+  const day = new Date(`${clinicToday()}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
 }
 
 @Component({
@@ -53,8 +61,7 @@ function clinicToday(): string {
       <section class="panel">
         <div class="field date">
           <label for="date">Date</label>
-          <!-- FIXME(rule 6): no max, so a patient can pick a date beyond the 30-day booking window -->
-          <input id="date" type="date" [min]="today" [(ngModel)]="date" (ngModelChange)="loadSlots()" />
+          <input id="date" type="date" [min]="today" [attr.max]="maxDate" [(ngModel)]="date" (ngModelChange)="loadSlots()" />
         </div>
         <p class="hint">Times are clinic time (India Standard Time).</p>
 
@@ -106,6 +113,8 @@ export class BookComponent implements OnInit {
   readonly auth = inject(AuthService);
 
   readonly today = clinicToday();
+  // A patient can book up to 30 clinic days ahead (rule 6); staff have no limit, so their picker has no maximum.
+  readonly maxDate = this.auth.isStaff() ? null : clinicDayPlus(PATIENT_WINDOW_DAYS);
   readonly search$ = new Subject<string>();
   readonly doctors = signal<Doctor[]>([]);
   readonly patients = signal<Pick<User, '_id' | 'name' | 'email'>[]>([]);

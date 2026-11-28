@@ -164,6 +164,11 @@ The assignment asks for every assumption or judgement call (especially where the
 **Rejected:** a transaction alone, because two transactions that insert different documents never conflict (all 8 got in); the index alone, because it cannot express "at most 3 per patient" and only knows the same start time; a stored count, because it goes stale as appointments start; a doctor lock without the index, because the database would stop refusing a double booking the moment a code path skipped it.
 **Revisit when:** one doctor's bookings become frequent enough that queueing them is slow, or a booking path is added that does not use `bookSlot`.
 
+### A-004 "Up to 30 days ahead" means clinic calendar days (2026-11-28)
+**Assumption:** a patient can book any slot whose clinic date is up to today + 30, at any time of day; staff have no limit. The brief only says "30 days ahead".
+**Evidence:** the other reading, exactly 30 x 24 hours from the moment of the request, makes day 30 bookable in the evening but not in the morning (the old check did that), so the same patient gets different answers for the same slot. A date is what users and tests can reason about, and it matches how the booking screen works (a date, then a time).
+**Revisit when:** reviewers say the window is meant in hours from the request. The check is the single function `isWithinBookingWindow` in `services/appointments.ts`, used by booking and by the free-slots list.
+
 ## With more time
 To be filled in at the end of the work.
 

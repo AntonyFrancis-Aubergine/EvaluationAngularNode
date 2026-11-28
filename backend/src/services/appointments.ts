@@ -7,11 +7,10 @@ import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
 import { HttpError } from '../errors.ts';
-import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } from './time.ts';
+import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
 const PATIENT_WINDOW_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Who is making the request: any user document has these two fields.
 interface Actor {
@@ -31,6 +30,13 @@ interface AppointmentBody {
 type DoctorHours = Pick<IDoctor, 'name' | 'workStart' | 'workEnd' | 'slotMinutes'>;
 
 const isStaff = (user: Pick<IUser, 'role'>) => user.role === 'receptionist' || user.role === 'admin';
+
+// Patients can book up to 30 days ahead, counted in clinic calendar days: today + 30 is the last bookable date, at any
+// time of day (A-004). Staff have no limit. Booking and the free-slots list both ask this, and so will Part B.
+function isWithinBookingWindow(actor: Pick<Actor, 'role'>, startsAt: Date) {
+  if (actor.role !== 'patient') return true;
+  return clinicParts(startsAt).date <= addDays(todayInClinic(), PATIENT_WINDOW_DAYS);
+}
 
 function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
   if (Number.isNaN(startsAt.getTime())) {
@@ -96,8 +102,7 @@ async function createAppointment(actor: Actor, body: AppointmentBody) {
   const endsAt = new Date(startsAt.getTime() + doctor.slotMinutes * 60 * 1000);
   validateSlot(doctor, startsAt, endsAt);
 
-  // FIXME(rule 6): measures 30 x 24 hours from this moment, not 30 days, so the last bookable minute moves through the day
-  if (actor.role === 'patient' && startsAt.getTime() - Date.now() > PATIENT_WINDOW_DAYS * DAY_MS) {
+  if (!isWithinBookingWindow(actor, startsAt)) {
     throw new HttpError(
       400,
       'TOO_FAR_AHEAD',
@@ -232,6 +237,7 @@ async function updateReason(actor: Actor, id: string, body: AppointmentBody) {
 export {
   createAppointment,
   bookSlot,
+  isWithinBookingWindow,
   listAppointments,
   getAppointment,
   cancelAppointment,

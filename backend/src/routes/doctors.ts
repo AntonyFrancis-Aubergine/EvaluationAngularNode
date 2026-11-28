@@ -25,7 +25,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor || !doctor.active) throw new HttpError(404, 'NOT_FOUND', 'Doctor not found.');
-    res.json(await availability(doctor, req.query));
+    res.json(await availability(doctor, req.query, req.user));
   }),
 );
 
