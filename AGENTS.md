@@ -6,10 +6,10 @@ ClinicSlot is the appointment system for a small outpatient clinic. Patients boo
 
 | App | Stack | Dev | Check (must pass before a task is done) | Production build |
 |---|---|---|---|---|
-| `backend/` | Node 22.18+ (the email asks for 22.22+), TypeScript 6 with ES modules (Node runs the `.ts` files directly and `tsc --noEmit` only type-checks, see D-014), Express 5.3, Mongoose 9.13, Vitest + Supertest, MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test` and `npx tsc --noEmit`) | none |
-| `frontend/` | Angular 22.3 (standalone, zoneless), RxJS 7.8, Vitest + jsdom via `ng test` | `npm start` (port 4200) | `npm run check` (created in M1-T0; until then `npm run build` and `npx ng test --watch=false`) | `npm run build` |
+| `backend/` | Node 22.18+ (the email asks for 22.22+), TypeScript 6 with ES modules (Node runs the `.ts` files directly and `tsc --noEmit` only type-checks, see D-014), Express 5.3, Mongoose 9.13, Vitest + Supertest, MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (the type check, then the tests) | none |
+| `frontend/` | Angular 22.3 (standalone, zoneless), RxJS 7.8, Vitest + jsdom via `ng test` | `npm start` (port 4200) | `npm run check` (the tests, then the production build) | `npm run build` |
 
-Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.example backend/.env`, `npm run seed` in `backend/`. Backend tests need MongoDB running and use the separate `clinicslot_test` database.
+Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.example backend/.env`, `npm run seed` in `backend/`. Backend tests need MongoDB running and use the separate `clinicslot_test` database. `npm run check` has no lint step because neither app has a linter yet; adding one is part of M1-T0.
 
 **Contracts live in:** the assignment brief `docs/problem_statement.md` (fixed API shapes, business rules, error format) and the API collection in `api-collection/`. There is no `shared/` folder. Update the contract before any implementation.
 
@@ -33,7 +33,7 @@ One file per purpose. Skills read these paths; never create a second file for th
 | Decisions | `DECISIONS.md` (repo root) | assignment brief, Part C | Important decisions and trade-offs, what we would do with more time, and a short note on how AI tools were used. Entries use the `D-NNN Title (date)` shape: Options, Chose, Rejected, Consequence / revisit when. Also record every assumption or judgement call. |
 | Findings | `FINDINGS.md` (repo root) | assignment brief, Part A | One `### <title>` entry per bug, with these bullets in this order: `What it is`, `Where` (file:line), `Impact`, `How I found it`, `How I fixed it`. Optional bullets after those: `Verified by` (test file › test name), `Existing data`, `Test changes`. |
 | API collection | `api-collection/` | assignment brief, Part C | Postman or Bruno collection covering every endpoint, including failure cases. |
-| README | `README.md` | assignment email | Update only if setup changed. |
+| README | `README.md` (repo root), `backend/README.md`, `frontend/README.md` | assignment email (root only) | The root README is the assignment brief with its setup parts kept current; the two folder READMEs describe each app's scripts, layout and notes. Update them in the same commit whenever setup, scripts or layout change. |
 
 ## Conventions
 - **Backend layers:** `routes/<entity>.ts` stays thin (path, middleware, `asyncHandler`, one service call). Rules, validation and data access go in `services/<entity>.ts`. Mongoose models are `models/<Entity>.ts` (PascalCase). Imports use explicit `.ts` extensions, because Node runs the files directly. Models, routers and `config` are default exports, and everything else is a named export.

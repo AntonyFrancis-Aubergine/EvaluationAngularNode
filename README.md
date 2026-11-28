@@ -2,11 +2,11 @@
 
 ClinicSlot is the appointment system for a small outpatient clinic. Patients book time with a doctor; the front desk books on patients' behalf and manages the day. The developer who built it has moved on, and the clinic has reported that "things go wrong sometimes". You are taking it over.
 
-The stack is an Angular 19 frontend (`frontend/`) and an Express + MongoDB (Mongoose) API (`backend/`).
+The stack is an Angular 22 frontend (`frontend/`, zoneless, standalone components, signals) and an Express 5 + MongoDB (Mongoose 9) API (`backend/`, TypeScript). Each folder has its own README with its scripts, layout and notes: [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md).
 
 ## Run it
 
-You need Node 20+ and Docker (or a local MongoDB 7 running as a replica set).
+You need Node 22.22.3 or newer (or 24.15+), which the Angular 22 CLI requires, and Docker (or a local MongoDB 7 running as a replica set). The backend on its own needs Node 22.18 or newer, because Node runs its TypeScript files directly and there is no build step.
 
 ```bash
 docker compose up -d                 # MongoDB as a single-node replica set
@@ -17,11 +17,17 @@ npm install
 npm run seed                         # demo users and doctors
 npm run dev                          # http://localhost:4000
 npm test                             # needs MongoDB running
+npm run check                        # type-check, then the tests
 
 cd ../frontend
 npm install
 npm start                            # http://localhost:4200
+npx ng test --watch=false            # frontend tests, run once
+npm run build                        # frontend production build
+npm run check                        # frontend tests, then the production build
 ```
+
+Decisions and trade-offs are in [DECISIONS.md](DECISIONS.md). The rules for working in this repository are in [AGENTS.md](AGENTS.md), and the task list and the known-defect backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every seeded account uses the password `password123`:
 
@@ -85,7 +91,7 @@ Build each feature end to end: API and Angular UI. The API shapes below are fixe
 
 Our review tooling relies on them:
 
-- `backend/src/app.js` exports `createApp()`, and `backend/src/db.js` exports `connect(url)` and `disconnect()`.
+- `backend/src/app.js` exports `createApp()`, and `backend/src/db.js` exports `connect(url)` and `disconnect()`. (The backend is now TypeScript, so these two files are `backend/src/app.ts` and `backend/src/db.ts` with the same exports. Tests that `import '../src/app.js'` still work under Vitest. See D-014 in [DECISIONS.md](DECISIONS.md).)
 - The `User`, `Doctor` and `Appointment` models keep their names and existing fields. You may add fields, models and files.
 - The environment variables in `.env.example`.
 - Existing endpoints and the error format `{ "error": { "code", "message" } }`.

@@ -1,0 +1,66 @@
+# ClinicSlot frontend
+
+The web app for ClinicSlot: Angular 22 with standalone components and signals. It runs **zoneless** (there is no zone.js). It talks to the backend API; the business rules are in the [root README](../README.md).
+
+## Requirements
+
+- **Node 22.22.3 or newer, or 24.15+** (the Angular 22 CLI requires it).
+- The backend running on `http://localhost:4000`. See [backend/README.md](../backend/README.md).
+
+## Run it
+
+```bash
+npm install
+npm start          # http://localhost:4200
+```
+
+Log in with any seeded account, for example `asha@clinic.test` (a patient) or `reception@clinic.test` (staff), with the password `password123`. The full list is in the [root README](../README.md).
+
+The API address is set in `src/environments/environment.ts` (`http://localhost:4000/api`).
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm start` | Serves the app on port 4200 and reloads on changes |
+| `npm run build` | Production build into `dist/frontend` |
+| `npm run watch` | Development build that rebuilds on changes |
+| `npm test` | Runs the tests in watch mode |
+| `npx ng test --watch=false` | Runs the tests once |
+| `npm run check` | The tests once, then the production build. It stops at the first failure, so run it before every commit. There is no lint step yet. |
+
+The tests use Vitest with Angular's `TestBed`, and jsdom as the DOM. `describe`, `it` and `expect` are globals. Spec files sit next to the file they test (`*.spec.ts`).
+
+## Layout
+
+```
+src/
+  main.ts                  bootstraps the app
+  app/
+    app.config.ts          providers: zoneless change detection, router, HttpClient with the auth interceptor
+    app.routes.ts          routes: login, book and appointments (lazy-loaded), with the auth guard
+    app.component.ts       the header and the router outlet
+    core/
+      api.service.ts       every HTTP call to the API lives here
+      auth.service.ts      the logged-in user (a signal) and the token
+      auth.interceptor.ts  adds the token to requests and logs out on a 401
+      auth.guard.ts        sends logged-out users to /login
+      error-message.ts     turns an error into the text shown to the user
+      models.ts            the types the API returns
+    pages/
+      login/  book/  appointments/
+  environments/environment.ts
+```
+
+## How it works
+
+- **Login:** the token and the user are kept in `localStorage` (`clinicslot.token` and `clinicslot.user`). The interceptor sends the token on every request and logs the user out when the API answers 401.
+- **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot. `appointments` lists appointments and cancels them, and refreshes itself every 15 seconds.
+- **Times:** the booking screen shows clinic time (Asia/Kolkata). The business rule is that every other screen shows the user's profile time zone, but the appointments list does not do that yet (it is a known defect in the ROADMAP backlog).
+
+## Notes for working in this code
+
+- **The app is zoneless.** Anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal. A plain field may only change from a user event, through `ngModel`. The decision is D-011 in [DECISIONS.md](../DECISIONS.md).
+- Components carry `changeDetection: ChangeDetectionStrategy.Eager`, which the Angular 22 migration added to keep the old behaviour (D-006).
+- HTTP calls go only through `core/api.service.ts`, and error text only through `core/error-message.ts`.
+- Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

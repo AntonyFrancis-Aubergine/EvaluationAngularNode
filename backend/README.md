@@ -1,0 +1,91 @@
+# ClinicSlot backend
+
+The API for ClinicSlot: Express 5 on Node, TypeScript, Mongoose 9 on MongoDB 7 (a replica set, so transactions are available). The business rules and the fixed API shapes are in the [root README](../README.md).
+
+## Requirements
+
+- **Node 22.18 or newer** (checked on Node 26.13). Node runs the `.ts` files directly (type stripping), so there is no build step and no `dist/` folder. The frontend needs a newer Node, see its README.
+- **MongoDB 7 as a replica set.** From the repository root, `docker compose up -d` starts one.
+
+## Run it
+
+```bash
+cp .env.example .env
+npm install
+npm run seed       # demo users and doctors
+npm run dev        # http://localhost:4000, restarts on file changes
+```
+
+Every seeded account uses the password `password123`. The accounts are listed in the [root README](../README.md).
+
+## Environment
+
+Read from `.env` (copied from `.env.example`) or from the real environment.
+
+| Variable | Used for | Default when unset |
+|---|---|---|
+| `PORT` | Port the API listens on | `4000` |
+| `MONGO_URL` | The development database | `mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true` |
+| `MONGO_URL_TEST` | The database the tests use | `…/clinicslot_test?replicaSet=rs0&directConnection=true` |
+| `JWT_SECRET` | Signing login tokens | a built-in development secret. Always set your own. |
+| `CLINIC_TZ` | The clinic's time zone | `Asia/Kolkata` |
+| `CORS_ORIGIN` | The one browser origin allowed to call the API | `http://localhost:4200` |
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm start` | Runs the server once (`node src/server.ts`) |
+| `npm run dev` | Runs the server and restarts it when a file changes |
+| `npm run seed` | **Deletes all users, doctors and appointments** in the `MONGO_URL` database, then creates the demo data |
+| `npm test` | Runs the tests once with Vitest. Needs MongoDB running. |
+| `npx tsc --noEmit` | Type-checks `src/` (strict mode). It never writes files. |
+| `npm run check` | The type check, then the tests. It stops at the first failure, so run it before every commit. There is no lint step yet. |
+
+**The tests drop the whole `MONGO_URL_TEST` database when they finish.** Never point `MONGO_URL_TEST` at the development database. The test files run one at a time, because they share that database.
+
+## API
+
+Every route needs a login token (`Authorization: Bearer <token>`) except `GET /api/health` and `POST /api/auth/login`. Successful responses are plain JSON. Errors always look like `{ "error": { "code", "message" } }`.
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /api/health` | anyone | `{ "ok": true }` |
+| `POST /api/auth/login` | anyone | `{ email, password }` returns `{ token, user }` |
+| `GET /api/auth/me` | logged in | the current user |
+| `PATCH /api/users/me` | logged in | update the current user |
+| `GET /api/users/patients` | staff | patients, to pick one when booking for them |
+| `GET /api/doctors?q=` | logged in | active doctors, optionally filtered by name |
+| `GET /api/doctors/:id/availability?date=YYYY-MM-DD&days=N` | logged in | the doctor's slots for one or more days |
+| `GET /api/appointments?status=` | logged in | patients get their own, staff get all |
+| `POST /api/appointments` | logged in | book `{ doctorId, date, time, reason }`. Staff also send `patientId`. |
+| `GET /api/appointments/:id` | logged in | one appointment |
+| `PATCH /api/appointments/:id` | logged in | change the visit reason |
+| `POST /api/appointments/:id/cancel` | logged in | cancel, with an optional `reason` |
+
+Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (Asia/Kolkata). The staff roles are receptionist and admin.
+
+## Layout
+
+```
+src/
+  server.ts        starts the API (connects to MongoDB, then listens)
+  app.ts           createApp(): middleware and routers
+  db.ts            connect(url) and disconnect()
+  config.ts        reads the environment
+  errors.ts        HttpError and asyncHandler
+  seed.ts          the demo data
+  express.d.ts     types only: adds req.user to Express's Request
+  models/          Mongoose models: User, Doctor, Appointment
+  services/        the rules and all database access
+  routes/          thin routers: path, middleware, one service call
+  middleware/      authenticate, requireRole, error handling
+tests/             Vitest and Supertest, against a real MongoDB
+```
+
+## Notes
+
+- Imports use explicit `.ts` extensions, because Node runs the files directly.
+- Strict TypeScript is on. The decisions behind the TypeScript setup, and the few places that need a type assertion, are in D-014 in [DECISIONS.md](../DECISIONS.md).
+- The tests are plain JavaScript and import the source as `../src/app.js` and `../src/db.js`. Vitest resolves those to the `.ts` files. Plain Node does not, so `require('./src/app.js')` will not work; use `./src/app.ts`.
+- Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).
