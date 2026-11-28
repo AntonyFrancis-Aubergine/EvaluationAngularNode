@@ -1,12 +1,12 @@
-const mongoose = require('mongoose');
-const { HttpError } = require('../errors');
+import mongoose from 'mongoose';
+import { HttpError } from '../errors.js';
 
-function notFound(req, res) {
+export function notFound(req, res) {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });
 }
 
 // eslint-disable-next-line no-unused-vars
-function errorHandler(err, req, res, next) {
+export function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message } });
   }
@@ -22,5 +22,3 @@ function errorHandler(err, req, res, next) {
   console.error(err);
   return res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Something went wrong.' } });
 }
-
-module.exports = { notFound, errorHandler };

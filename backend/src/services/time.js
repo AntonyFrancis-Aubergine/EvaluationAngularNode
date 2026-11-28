@@ -1,4 +1,4 @@
-const config = require('../config');
+import config from '../config.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -51,7 +51,7 @@ function todayInClinic() {
   return clinicParts(new Date()).date;
 }
 
-module.exports = {
+export {
   DATE_RE,
   TIME_RE,
   toInstant,

@@ -1,7 +1,7 @@
-const express = require('express');
-const User = require('../models/User');
-const { HttpError, asyncHandler } = require('../errors');
-const { signToken, authenticate } = require('../middleware/auth');
+import express from 'express';
+import User from '../models/User.js';
+import { HttpError, asyncHandler } from '../errors.js';
+import { signToken, authenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -24,4 +24,4 @@ router.get('/me', authenticate, (req, res) => {
   res.json(req.user);
 });
 
-module.exports = router;
+export default router;

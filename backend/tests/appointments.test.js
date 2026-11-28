@@ -1,4 +1,4 @@
-const { app, request, setup, teardown, reset, tokenFor, inDays } = require('./helpers');
+import { app, request, setup, teardown, reset, tokenFor, inDays } from './helpers.js';
 
 beforeAll(setup);
 afterAll(teardown);

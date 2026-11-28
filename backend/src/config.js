@@ -1,6 +1,8 @@
-require('dotenv').config();
+import dotenv from 'dotenv';
 
-module.exports = {
+dotenv.config();
+
+export default {
   port: Number(process.env.PORT) || 4000,
   mongoUrl:
     process.env.MONGO_URL ||

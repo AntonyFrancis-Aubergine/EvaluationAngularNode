@@ -1,7 +1,7 @@
-const db = require('./db');
-const User = require('./models/User');
-const Doctor = require('./models/Doctor');
-const Appointment = require('./models/Appointment');
+import * as db from './db.js';
+import User from './models/User.js';
+import Doctor from './models/Doctor.js';
+import Appointment from './models/Appointment.js';
 
 const PASSWORD = 'password123';
 

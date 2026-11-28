@@ -1,5 +1,5 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
 
 const ROLES = ['patient', 'receptionist', 'admin'];
 
@@ -22,5 +22,7 @@ userSchema.statics.hashPassword = function hashPassword(password) {
   return bcrypt.hash(password, 10);
 };
 
-module.exports = mongoose.model('User', userSchema);
-module.exports.ROLES = ROLES;
+const User = mongoose.model('User', userSchema);
+User.ROLES = ROLES;
+
+export default User;

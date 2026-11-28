@@ -1,6 +1,6 @@
-const config = require('./config');
-const db = require('./db');
-const { createApp } = require('./app');
+import config from './config.js';
+import * as db from './db.js';
+import { createApp } from './app.js';
 
 async function main() {
   await db.connect();

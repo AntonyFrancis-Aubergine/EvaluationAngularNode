@@ -1,6 +1,6 @@
-const Appointment = require('../models/Appointment');
-const { HttpError } = require('../errors');
-const { DATE_RE, toInstant, minutesOf, formatMinutes, addDays, todayInClinic } = require('./time');
+import Appointment from '../models/Appointment.js';
+import { HttpError } from '../errors.js';
+import { DATE_RE, toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.js';
 
 async function dayAvailability(doctor, date) {
   const opening = minutesOf(doctor.workStart);
@@ -43,4 +43,4 @@ async function availability(doctor, query) {
   return result;
 }
 
-module.exports = { availability };
+export { availability };

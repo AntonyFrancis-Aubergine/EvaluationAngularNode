@@ -1,8 +1,8 @@
-const Appointment = require('../models/Appointment');
-const Doctor = require('../models/Doctor');
-const User = require('../models/User');
-const { HttpError } = require('../errors');
-const { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } = require('./time');
+import Appointment from '../models/Appointment.js';
+import Doctor from '../models/Doctor.js';
+import User from '../models/User.js';
+import { HttpError } from '../errors.js';
+import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf } from './time.js';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
 const PATIENT_WINDOW_DAYS = 30;
@@ -164,7 +164,7 @@ async function updateReason(actor, id, body) {
   return appointment;
 }
 
-module.exports = {
+export {
   createAppointment,
   listAppointments,
   getAppointment,

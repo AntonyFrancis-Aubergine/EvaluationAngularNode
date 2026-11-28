@@ -1,11 +1,11 @@
-const request = require('supertest');
-const mongoose = require('mongoose');
-const db = require('../src/db');
-const { createApp } = require('../src/app');
-const User = require('../src/models/User');
-const Doctor = require('../src/models/Doctor');
-const Appointment = require('../src/models/Appointment');
-const { addDays, todayInClinic } = require('../src/services/time');
+import request from 'supertest';
+import mongoose from 'mongoose';
+import * as db from '../src/db.js';
+import { createApp } from '../src/app.js';
+import User from '../src/models/User.js';
+import Doctor from '../src/models/Doctor.js';
+import Appointment from '../src/models/Appointment.js';
+import { addDays, todayInClinic } from '../src/services/time.js';
 
 const TEST_URL =
   process.env.MONGO_URL_TEST ||
@@ -51,4 +51,4 @@ async function tokenFor(user) {
 
 const inDays = (n) => addDays(todayInClinic(), n);
 
-module.exports = { app, request, setup, teardown, reset, tokenFor, inDays, PASSWORD };
+export { app, request, setup, teardown, reset, tokenFor, inDays, PASSWORD };

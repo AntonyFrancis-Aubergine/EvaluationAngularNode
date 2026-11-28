@@ -1,8 +1,8 @@
-const express = require('express');
-const Doctor = require('../models/Doctor');
-const { HttpError, asyncHandler } = require('../errors');
-const { authenticate } = require('../middleware/auth');
-const { availability } = require('../services/availability');
+import express from 'express';
+import Doctor from '../models/Doctor.js';
+import { HttpError, asyncHandler } from '../errors.js';
+import { authenticate } from '../middleware/auth.js';
+import { availability } from '../services/availability.js';
 
 const router = express.Router();
 
@@ -28,4 +28,4 @@ router.get(
   }),
 );
 
-module.exports = router;
+export default router;

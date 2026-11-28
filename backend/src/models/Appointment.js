@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const STATUSES = ['booked', 'cancelled', 'completed'];
 
@@ -21,5 +21,7 @@ const appointmentSchema = new mongoose.Schema(
 appointmentSchema.index({ doctor: 1, startsAt: 1 });
 appointmentSchema.index({ patient: 1, startsAt: 1 });
 
-module.exports = mongoose.model('Appointment', appointmentSchema);
-module.exports.STATUSES = STATUSES;
+const Appointment = mongoose.model('Appointment', appointmentSchema);
+Appointment.STATUSES = STATUSES;
+
+export default Appointment;
