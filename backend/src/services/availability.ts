@@ -31,6 +31,7 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
   for (let m = opening; m + doctor.slotMinutes <= closing; m += doctor.slotMinutes) {
     const time = formatMinutes(m);
     const startsAt = toInstant(date, time);
+    // FIXME(lifecycle): only an appointment with exactly this start counts as taken, so a slot that overlaps a longer or shifted appointment is shown free and then refused
     const taken = booked.find((a) => a.startsAt.getTime() === startsAt.getTime());
     slots.push({
       time,

@@ -218,6 +218,7 @@ async function findManageable(actor: Actor, id: string) {
   return appointment;
 }
 
+// FIXME(lifecycle): reads, checks the status in JavaScript, then saves, so two cancels at the same moment both succeed; and an appointment that has already started can still be cancelled
 async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody) {
   const appointment = await findManageable(actor, id);
   if (appointment.status !== 'booked') {
@@ -231,6 +232,7 @@ async function cancelAppointment(actor: Actor, id: string, body: AppointmentBody
   return appointment;
 }
 
+// FIXME(lifecycle): the reason of an appointment that has already started can still be edited
 async function updateReason(actor: Actor, id: string, body: AppointmentBody) {
   const appointment = await findManageable(actor, id);
   if (appointment.status !== 'booked') {

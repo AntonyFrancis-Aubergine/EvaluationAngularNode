@@ -23,6 +23,7 @@ export default {
     process.env.MONGO_URL ||
     'mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true',
   jwtSecret,
+  // FIXME(lifecycle): read from the environment, but time conversion only works for Asia/Kolkata (D-020), so any other value silently brings back the rule 3 bug
   clinicTz: process.env.CLINIC_TZ || 'Asia/Kolkata',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4200',
 };

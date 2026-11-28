@@ -73,4 +73,16 @@ describe('.env file', () => {
     expect(result.exitCode).toBe(0);
     expect(result.config.port).toBe(4000);
   });
+
+  // The clinic's zone is fixed at Asia/Kolkata (D-020); CLINIC_TZ stays in .env.example, but another value is refused.
+  test('refuses a CLINIC_TZ other than Asia/Kolkata', () => {
+    const result = loadConfig({ NODE_ENV: 'test', CLINIC_TZ: 'Europe/London' });
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain('CLINIC_TZ');
+  });
+
+  test('starts with CLINIC_TZ=Asia/Kolkata, or without it, and the clinic zone is Asia/Kolkata', () => {
+    expect(loadConfig({ NODE_ENV: 'test', CLINIC_TZ: 'Asia/Kolkata' }).config.clinicTz).toBe('Asia/Kolkata');
+    expect(loadConfig({ NODE_ENV: 'test' }).config.clinicTz).toBe('Asia/Kolkata');
+  });
 });
