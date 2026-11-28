@@ -6,7 +6,7 @@ ClinicSlot is the appointment system for a small outpatient clinic. Patients boo
 
 | App | Stack | Dev | Check (must pass before a task is done) | Production build |
 |---|---|---|---|---|
-| `backend/` | Node 20+, Express 5.3 (CommonJS, plain JS), Mongoose 9.13, Jest 29 + Supertest (run through `npm test`, which passes Node's `--experimental-vm-modules`; see D-008), MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test`) | none |
+| `backend/` | Node 20+, Express 5.3 (CommonJS, plain JS), Mongoose 9.13, Vitest + Supertest, MongoDB 7 replica set | `npm run dev` (port 4000) | `npm run check` (created in M1-T0; until then `npm test`) | none |
 | `frontend/` | Angular 22.3 (standalone, zoneless), RxJS 7.8, Vitest + jsdom via `ng test` | `npm start` (port 4200) | `npm run check` (created in M1-T0; until then `npm run build` and `npx ng test --watch=false`) | `npm run build` |
 
 Setup: `docker compose up -d` (MongoDB as replica set `rs0`), `cp backend/.env.example backend/.env`, `npm run seed` in `backend/`. Backend tests need MongoDB running and use the separate `clinicslot_test` database.
@@ -38,7 +38,7 @@ One file per purpose. Skills read these paths; never create a second file for th
 ## Conventions
 - **Backend layers:** `routes/<entity>.js` stays thin (path, middleware, `asyncHandler`, one service call). Rules, validation and data access go in `services/<entity>.js`. Mongoose models are `models/<Entity>.js` (PascalCase).
 - **Errors:** services throw `HttpError(status, code, message)` from `errors.js`. The global handler returns `{ "error": { "code", "message" } }`. Never change this shape and never send other error bodies.
-- **Backend tests:** Jest + Supertest in `backend/tests/<area>.test.js`, using `tests/helpers.js` (`reset()` seeds fresh users and a doctor before each test; real MongoDB).
+- **Backend tests:** Vitest + Supertest in `backend/tests/<area>.test.js` (`describe`, `test` and `expect` are globals; files run one at a time because they share one database; see `backend/vitest.config.mjs`), using `tests/helpers.js` (`reset()` seeds fresh users and a doctor before each test; real MongoDB).
 - **Frontend tests:** `*.spec.ts` next to the file they test, using Vitest with TestBed (`describe`, `it` and `expect` are globals; the DOM comes from jsdom). Run once with `npx ng test --watch=false`.
 - **Frontend:** pages are `frontend/src/app/pages/<name>/<name>.component.ts` (standalone, inline template, signals, `@if` / `@for`, and `changeDetection: ChangeDetectionStrategy.Eager` as set by the Angular 22 migration; see D-006). HTTP calls live only in `core/api.service.ts`. Error text comes from `core/error-message.ts`. Session state lives in `core/auth.service.ts`.
 - **Dates and times:** the API takes clinic-local (Asia/Kolkata) `date` as `YYYY-MM-DD` and `time` as `HH:mm`. Convert only through `backend/src/services/time.js`. The booking screen shows clinic time; everywhere else show the user's profile timezone.

@@ -60,7 +60,7 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** removing it now, because this task must not change code that works; it can be done later with its own test run.
 **Consequence / revisit when:** Express 5 upgrade needed no code changes. I sent 25 requests through the real app on both Express 4 and Express 5 (health, auth, doctors, availability, booking, listing with filters, edit, cancel, plus failures: no body, malformed JSON, bad ids, repeated query keys). Every status and response shape was identical. Revisit `asyncHandler` after the fixes and features.
 
-### D-008 Mongoose 9: run Jest with `--experimental-vm-modules` (2026-11-28)
+### D-008 Mongoose 9: run Jest with `--experimental-vm-modules` (2026-11-28) — removed by D-012
 **Options:** add `runtimeAdapters: { os }` to the client options in `db.js` · run Jest with `node --experimental-vm-modules` · do the Vitest step before this upgrade
 **Chose:** the Jest flag in the `test` script — after the upgrade all 14 tests failed with "Missing required sub-document 'driver' in the client metadata document". The MongoDB driver 7.9 loads its `os` adapter with a dynamic `import()`, which Jest refuses without that flag; the driver hides the error and sends empty metadata, and the server rejects it. The flag changes no source file and no test.
 **Rejected:** the `db.js` option, because it changes production code to suit a test tool that is being replaced; doing Vitest first, because it breaks the agreed order.
@@ -84,6 +84,12 @@ Add an entry whenever real options were weighed or an assumption was made. Keep 
 **Rejected:** staying on zone.js, because the code already fits zoneless and it removes a dependency and a polyfill (the initial bundle went from 322 kB to 284 kB); waiting until the end, because every fix and feature would then be built on one change-detection model and moved to another.
 **Consequence / revisit when:** anything shown in a template that changes after async work must be a signal (rule added to `AGENTS.md`). Two specs back this: `app.config.spec.ts` uses the real app providers and fails with zone.js (checked before the change), and `appointments.component.spec.ts` types a cancel reason through `ngModel` and checks it is sent (checked: it fails if the reason is not typed). Both were written by Claude Code and reviewed by me. A real-browser click-through is still the final check. Revisit if a library that needs zone.js is added.
 
+### D-012 Backend tests: Vitest with Supertest, ported 1:1 (2026-11-28)
+**Options:** keep Jest · move to Vitest with Supertest and leave the test files exactly as they are · move to Vitest and edit the tests while porting
+**Chose:** Vitest with Supertest, test files untouched. Because of limited time, I chose not to go deep into writing tests with a new library. Instead I read tests written in Vitest with Supertest, which I can understand and explain faster. I cannot yet write them from scratch, and I say so honestly. Vitest is also ESM-first, which the next step needs, and it is the same runner as the frontend.
+**Rejected:** editing the tests while porting, because existing tests may encode bugs I must find in Part A, and every edit is a chance to change an assertion by accident.
+**Consequence / revisit when:** zero lines changed under `backend/tests` and `backend/src`. The 14 tests keep the same names and all pass, as they did on Jest. Settings moved one for one into `backend/vitest.config.mjs`: `--runInBand` became `fileParallelism: false` (the files share one MongoDB database), the 20-second timeout applies to tests and hooks, and `globals: true` means no imports were added. The runner reports failures: with the patient limit changed from 3 to 4 in the source, "a patient can hold at most 3 upcoming appointments" failed (`expected 201 to be 400`), and I restored it. This removes the `--experimental-vm-modules` flag from `D-008`: Vitest runs real ES modules, so the MongoDB driver's dynamic import works. Jest and its 255 packages are gone. The tests still use `require`; they work under Vitest as they are, and step 5 (ES modules) is where their imports change. Tests that assert a wrong rule, such as the back-to-back one (ROADMAP bug 1), are kept as they are until the bug is fixed.
+
 ## With more time
 To be filled in at the end of the work.
 
@@ -92,6 +98,6 @@ I use Claude Code, together with a personal set of workflow skills (`start-proje
 
 - **Stack migration:** the steps were planned and executed with Claude Code. It proposed each step and ran the commands, and I reviewed every diff and approved each step before the next one started.
 - **Process:** work stops at approval gates, and tests are written before fixes and committed separately.
-- **Tests:** the Vitest and TestBed tests so far (`app.component.spec.ts`) were written by Claude Code. I read and review them; I cannot yet write them from scratch.
+- **Tests:** the backend tests are the original ones; only the runner changed. The frontend specs (`app.component.spec.ts`, `app.config.spec.ts`, `appointments.component.spec.ts`) were written by Claude Code. I read and review them; I cannot yet write Vitest tests from scratch.
 
 I will add specifics for the bug fixes and features at the end of the work.
