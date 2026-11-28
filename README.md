@@ -24,7 +24,7 @@ npm install
 npm start                            # http://localhost:4200
 npx ng test --watch=false            # frontend tests, run once
 npm run build                        # frontend production build
-npm run check                        # frontend tests, then the production build
+npm run check                        # frontend lint, tests, then the production build
 ```
 
 Decisions and trade-offs are in [DECISIONS.md](DECISIONS.md). The rules for working in this repository are in [AGENTS.md](AGENTS.md), and the task list and the known-defect backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).

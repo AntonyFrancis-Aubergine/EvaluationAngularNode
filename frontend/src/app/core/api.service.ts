@@ -1,8 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Appointment, DayAvailability, Doctor, NewAppointment, User } from './models';
+import type { Appointment, DayAvailability, Doctor, NewAppointment, User } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {

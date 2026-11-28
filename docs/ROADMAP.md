@@ -22,16 +22,18 @@ Defects are fixed one at a time with `/bug-fix`, taking items from the Backlog b
 ### [M1-T0] Foundation
 **Story:** As a developer, I can run one command per app to know it is healthy, so that every later task is checked the same way.
 **Acceptance** (each names its evidence):
-- [ ] `backend`: `npm run lint` exists and passes (ESLint with typescript-eslint: the recommended rule sets, plus `no-explicit-any`, `consistent-type-imports` and `eqeqeq`), and `npm run check` runs lint, then the type check, then the tests, and passes. A throwaway file containing `any`, `==` and a type imported as a value is rejected by lint → command output of both
-- [ ] `frontend`: `npm run lint` exists and passes (typescript-eslint and angular-eslint TypeScript rules, plus `no-explicit-any` and `consistent-type-imports`), and `npm run check` runs lint, then the tests, then the production build, and passes. A throwaway file containing `any` is rejected by lint → command output of both
-- [ ] The backend refuses to start with a clear message when `JWT_SECRET` is unset, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. In development `change-me` still starts, so the README setup keeps working. Variable names in `.env.example` stay as they are → `backend/tests/config.test.js › "refuses to start without JWT_SECRET"`, `› "starts under NODE_ENV=test without JWT_SECRET"`, `› "starts in development with the .env.example value"`, `› "refuses the .env.example placeholder in production"`, `› "starts in production with a real secret"`
-- [ ] The `dotenv` dependency is gone, and Node loads `.env` instead, with the same behaviour as today: values in the real environment win over the file, and a missing `.env` does not crash tests or CI → `backend/tests/config.test.js › "reads values from a .env file in the working directory"`, `› "lets the real environment win over the .env file"`, `› "starts when there is no .env file"`
+- [x] `backend`: `npm run lint` exists and passes (ESLint with typescript-eslint: the recommended rule sets, plus `no-explicit-any`, `consistent-type-imports` and `eqeqeq`), and `npm run check` runs lint, then the type check, then the tests, and passes. A throwaway file containing `any`, `==` and a type imported as a value is rejected by lint → command output of both — `npm run check` passed (lint, `tsc`, 22 tests, exit 0), and lint rejected a throwaway file with `any`, `==` and two type imports written as value imports (2026-11-28)
+- [x] `frontend`: `npm run lint` exists and passes (typescript-eslint and angular-eslint TypeScript rules, plus `no-explicit-any` and `consistent-type-imports`), and `npm run check` runs lint, then the tests, then the production build, and passes. A throwaway file containing `any` is rejected by lint → command output of both — `npm run check` passed (lint, 4 tests, production build, exit 0); lint rejected a throwaway file with `any` and a value-style type import, and `check` stopped at lint before any test ran (2026-11-28)
+- [x] The backend refuses to start with a clear message when `JWT_SECRET` is unset, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. In development `change-me` still starts, so the README setup keeps working. Variable names in `.env.example` stay as they are → `backend/tests/config.test.js › "refuses to start without JWT_SECRET"`, `› "starts under NODE_ENV=test without JWT_SECRET"`, `› "starts in development with the .env.example value"`, `› "refuses the .env.example placeholder in production"`, `› "starts in production with a real secret"` — all five tests passed (the two refusal tests failed first, for the right reason); real starts from a clean environment: no secret exits 1, the placeholder in production exits 1, the placeholder in development starts (2026-11-28)
+- [x] The `dotenv` dependency is gone, and Node loads `.env` instead, with the same behaviour as today: values in the real environment win over the file, and a missing `.env` does not crash tests or CI → `backend/tests/config.test.js › "reads values from a .env file in the working directory"`, `› "lets the real environment win over the .env file"`, `› "starts when there is no .env file"` — all three tests passed; `npm ls dotenv` is empty; a `.env` in the working directory set the port and the real environment beat it; `npm start` with the real `.env` and `npm run seed` still work (2026-11-28)
 **Threat check:**
 - Who may call this? Not applicable: tooling and startup only, no routes change.
 - What happens with concurrent or duplicate calls? Not applicable.
 - Which inputs does the client control, and which must the server own? Not applicable. Env validation moves the signing secret from "silent public default" to "required".
 - What could the response leak? Nothing. Startup errors must not print the secret, and the `change-me` placeholder is public anyway (it is in `.env.example`).
-**Status:** In progress
+**Status:** Done
+**Gate 3:** the explain-back quiz was deferred by the developer, for time (2026-11-28); the three questions stay open to answer later.
+**Also resolved by this task:** the backlog item "Falls back to a known JWT secret when `JWT_SECRET` is unset".
 
 ---
 
@@ -48,10 +50,10 @@ File and line references were refreshed at the end of the TypeScript conversion,
 Confirmed in the running app. `/bug-fix` still reproduces each one with a failing test before any fix. The "Where" is my reading of the code, not yet proved.
 1. **Back-to-back booking is blocked** (rule 4), and an existing test expects that → `backend/src/services/appointments.ts:124-129` (`$lte` / `$gte` treat touching slots as a clash). The test `rejects a booking that starts right when another ends` (`backend/tests/appointments.test.js:51-57`) asserts 409 and contradicts rule 4.
 2. **Slots ending before 10:00 are refused** (rule 2) → `backend/src/services/appointments.ts:53-55` (the hour is not zero-padded, so `"9:30" > "17:00"` as strings).
-3. **Appointments list ignores the profile timezone** (rule 3, seen with Meera, Europe/London) → `frontend/src/app/pages/appointments/appointments.component.ts:41` (`date` pipe with no timezone).
+3. **Appointments list ignores the profile timezone** (rule 3, seen with Meera, Europe/London) → `frontend/src/app/pages/appointments/appointments.component.ts:42` (`date` pipe with no timezone).
 4. **Times depend on the server's timezone** (rule 3; under UTC, booking and availability break) → `backend/src/services/time.ts:8` (`new Date("…T10:30:00")` is read in the server's zone, not Asia/Kolkata), also used at `backend/src/services/availability.ts:21` and `:34`.
 5. **Free-slots API sends other patients' names and reasons** (rule 7, and rule 8 for the reason) → `backend/src/services/availability.ts:40-41` (`bookedBy`, `reason`).
-6. **Appointments refresh keeps running after leaving the page** (frontend) → `frontend/src/app/pages/appointments/appointments.component.ts:94-108` (the `interval` subscription is never unsubscribed).
+6. **Appointments refresh keeps running after leaving the page** (frontend) → `frontend/src/app/pages/appointments/appointments.component.ts:95-109` (the `interval` subscription is never unsubscribed).
 7. **No frontend tests, so `npm test` fails** → tracked as M1-T0, not as a separate defect.
 8. **Past appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.ts:115`.
 9. **Cancelled appointments count toward the 3-appointment limit** (rule 5) → `backend/src/services/appointments.ts:115`. Same line and root cause as 8; one `/bug-fix` run can cover both and say so at Gate 3.
@@ -59,7 +61,6 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 ### Suspected, unverified (found while reading the code)
 `/bug-fix` must reproduce one before fixing it.
 - Expired tokens are still accepted → `backend/src/middleware/auth.ts:21` (`ignoreExpiration: true`).
-- Falls back to a known JWT secret when `JWT_SECRET` is unset → `backend/src/config.ts:10`.
 - `PATCH /api/users/me` copies the whole request body onto the user, so a patient may be able to set their own `role` → `backend/src/routes/users.ts:12`.
 - Login, `GET /api/auth/me` and `PATCH /api/users/me` return the whole user document, including `passwordHash` → `backend/src/routes/auth.ts:19`, `routes/auth.ts:24`, `routes/users.ts:14`.
 - `GET /api/appointments/:id` has no ownership check, so a patient can read another patient's appointment and visit reason → `backend/src/services/appointments.ts:159-165`. **Reproduced** on the dev server during the routes check: Asha, a patient, fetched Meera's appointment by id and got 200 with the `reason` field. This breaks rules 7 and 8.
@@ -67,9 +68,13 @@ Confirmed in the running app. `/bug-fix` still reproduces each one with a failin
 - Booking reads, checks in JavaScript, then writes, so two parallel requests can take the same slot or exceed the 3-appointment limit → `backend/src/services/appointments.ts:115-139`.
 - Doctor search builds a `RegExp` straight from the query string → `backend/src/routes/doctors.ts:16`.
 - `POST /api/appointments` with no `doctorId` returns 404 "Doctor not found" instead of a 400 validation error, because the doctor lookup runs before any input is checked → `backend/src/services/appointments.ts:98-99` (seen during the Express 5 check; same result on Express 4).
-- `PATCH /api/users/me` with an email that another user already has returns 500 "Something went wrong" instead of a 400 or 409, because the unique-index error is not mapped in the error handler → `backend/src/middleware/error.ts:11-26`, triggered at `backend/src/routes/users.ts:13` (seen during the Mongoose 9 check; same result on Mongoose 8).
+- `PATCH /api/users/me` with an email that another user already has returns 500 "Something went wrong" instead of a 400 or 409, because the unique-index error is not mapped in the error handler → `backend/src/middleware/error.ts:12-27`, triggered at `backend/src/routes/users.ts:13` (seen during the Mongoose 9 check; same result on Mongoose 8).
 - The tests drop the whole `MONGO_URL_TEST` database when they finish, so pointing that variable at the development database would wipe the development data → `backend/tests/helpers.js:22` (`dropDatabase`). Noticed during M1-T0; not part of it.
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
+
+### Tooling and hygiene (not bugs)
+- All four components carry `ChangeDetectionStrategy.Eager` (kept by the Angular 22 migration, D-006), so the ESLint rule that asks for OnPush is switched off in `frontend/eslint.config.mjs` (D-017). Moving to OnPush later means checking the plain `ngModel` fields first, for example `cancelReason` in `frontend/src/app/pages/appointments/appointments.component.ts`.
+- Neither `package.json` has an `engines` field, so the Node requirement in the READMEs (backend 22.18+, frontend 22.22.3+) is not enforced → `backend/package.json`, `frontend/package.json`.
 
 ## Retros
 <!-- /check-milestone appends:

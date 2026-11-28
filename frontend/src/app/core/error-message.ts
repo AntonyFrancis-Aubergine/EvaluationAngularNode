@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ApiError } from './models';
+import type { ApiError } from './models';
 
 export function errorMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) {

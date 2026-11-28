@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { tap } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { User } from './models';
+import type { User } from './models';
 
 const TOKEN_KEY = 'clinicslot.token';
 const USER_KEY = 'clinicslot.user';

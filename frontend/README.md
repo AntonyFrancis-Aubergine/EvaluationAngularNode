@@ -27,7 +27,8 @@ The API address is set in `src/environments/environment.ts` (`http://localhost:4
 | `npm run watch` | Development build that rebuilds on changes |
 | `npm test` | Runs the tests in watch mode |
 | `npx ng test --watch=false` | Runs the tests once |
-| `npm run check` | The tests once, then the production build. It stops at the first failure, so run it before every commit. There is no lint step yet. |
+| `npm run lint` | ESLint over `src/**/*.ts`: no `any`, `import type` for types, and the Angular TypeScript rules. |
+| `npm run check` | Lint, then the tests once, then the production build. It stops at the first failure, so run it before every commit. |
 
 The tests use Vitest with Angular's `TestBed`, and jsdom as the DOM. `describe`, `it` and `expect` are globals. Spec files sit next to the file they test (`*.spec.ts`).
 
@@ -61,6 +62,6 @@ src/
 ## Notes for working in this code
 
 - **The app is zoneless.** Anything shown in a template that changes after async work (HTTP, timers, the router) must be a signal. A plain field may only change from a user event, through `ngModel`. The decision is D-011 in [DECISIONS.md](../DECISIONS.md).
-- Components carry `changeDetection: ChangeDetectionStrategy.Eager`, which the Angular 22 migration added to keep the old behaviour (D-006).
+- Components carry `changeDetection: ChangeDetectionStrategy.Eager`, which the Angular 22 migration added to keep the old behaviour (D-006). The ESLint rule that asks for OnPush is switched off for that reason (D-017).
 - HTTP calls go only through `core/api.service.ts`, and error text only through `core/error-message.ts`.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).
