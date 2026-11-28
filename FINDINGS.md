@@ -83,7 +83,7 @@ Defects found and fixed in Part A, one entry per defect, newest at the bottom. L
 - Symptom: when several people book the same slot at the same moment, more than one booking succeeds, so the doctor ends up with two or more appointments at the same time. Eight simultaneous requests for one slot produced five booked appointments. This breaks business rule 8 (no double booking, even if two people book at the same moment).
 - Root cause: `createAppointment` in `backend/src/services/appointments.ts:118-126` looks for a clash with `findOne` and then inserts with `Appointment.create`, as two separate steps, so simultaneous requests all see "free". The database could not stop it either: the index on `(doctor, startsAt)` in `backend/src/models/Appointment.ts:42` was not unique.
 - Fix: a partial unique index on `(doctor, startsAt)` for booked appointments makes the database refuse the second booking, and the duplicate-key error is returned as the existing 409 `SLOT_TAKEN`; the clash check now runs inside the same transaction as the insert, after writing the doctor's record so one doctor's bookings queue up and overlaps with different start times are caught too (see D-022).
-- Verified by: `backend/tests/concurrency.test.js › "eight people booking the same slot at once: exactly one gets it, the rest get 409"`, which failed before the fix (five of eight succeeded) and passes after it; with the unique index taken out it fails again. `› "overlapping bookings with different start times cannot both succeed"` covers the case the index cannot (10:00–10:30 and 10:15–10:45 at once): both succeeded without the doctor write, and exactly one does with it. Also `npm run stress` in `backend/` (40 users through two API processes on a throwaway database): one 201 and 39 409s with the index, and with `-- --without-index` it finds a double booking.
+- Verified by: `backend/tests/concurrency.test.js › "eight people booking the same slot at once: exactly one gets it, the rest get 409"`, which failed before the fix (five of eight succeeded) and passes after it; with the unique index taken out it fails again. `› "overlapping bookings with different start times cannot both succeed"` covers the case the index cannot (10:00–10:30 and 10:15–10:45 at once): both succeeded without the doctor write, and exactly one does with it. Also `npm run stress` in `backend/` (40 users through two API processes on a throwaway database): one 201 and 39 409s with the index, and `-- --self-test` shows the check can fail.
 - Existing data: the new index cannot be built if two booked appointments already share a doctor and start time. A read-only check of the development database found none. On a database that has such a pair, cancel one of each pair first (find them by grouping booked appointments on `doctor` and `startsAt`); the server now stops at startup with the index error instead of running unguarded.
 
 ### The 30-day booking window moves with the time of day
@@ -120,3 +120,38 @@ Defects found and fixed in Part A, one entry per defect, newest at the bottom. L
 - Fix: `updateProfile` checks the email and the time zone (400 `VALIDATION`) and returns a duplicate email as 409 `EMAIL_TAKEN`.
 - Verified by: `backend/tests/profile.test.js › "an email that another user already has is refused with 409"` (failed: `expected 500 to be 409`) and `› "an unknown time zone is refused with 400"` (failed: `expected 200 to be 400`). Both pass after the fix; the guard `› "an empty name is refused with 400"` passed before and after.
 - Existing data: a user who already saved an invalid time zone would still break the formatter. A read-only check of the development database found all 5 time zones valid. Elsewhere, reset any that `Intl.DateTimeFormat` rejects to `Asia/Kolkata`.
+
+### Doctor search crashes on `(` and treats the search text as a pattern
+- Symptom: typing `(` in the doctor search returns 500 "Something went wrong". A `.` in the search matches any character, so `T.st` finds "Test", and a long crafted pattern can keep the database busy. Two `q` values in one request are accepted too.
+- Root cause: the route in `backend/src/routes/doctors.ts:16` builds `new RegExp(q, 'i')` straight from the query value, with no check that it is text and no escaping.
+- Fix: the search moves to `searchDoctors` in `backend/src/services/doctors.ts`: `q` must be one piece of text of at most 100 characters (400 otherwise), and its characters are escaped, so it matches part of a name (see A-006).
+- Verified by: `backend/tests/input.test.js › "a search text that is not a valid pattern does not break the search"` (failed: `expected 500 to be 200`), `› "characters like \".\" are plain text, not a pattern"`, `› "a search with two values is refused with 400"` and `› "a very long search text is refused with 400"` (all failed before the fix). The guard `› "part of a name finds the doctor, ignoring case, and no search lists every active doctor"` passed before and after.
+- Existing data: none affected.
+
+### One request can ask for unlimited days of free slots
+- Symptom: `GET /api/doctors/:id/availability?days=400` returned 400 days and ran 400 database queries one after another, so any logged-in user could tie up the API. `days=0`, `days=1.5` and `days=abc` were accepted and quietly meant 1 or 2.
+- Root cause: `availability` in `backend/src/services/availability.ts:51` reads `Number(query.days) || 1` and loops that many times, with no check of the value.
+- Fix: `days` must be a whole number from 1 to 31 (one day when left out), otherwise 400 `VALIDATION` (see A-006).
+- Verified by: `backend/tests/input.test.js › "days=%s is refused with 400"` for `0`, `-1`, `1.5`, `abc`, `32` and `400` (all failed with `expected 200 to be 400`). The guard `› "no days gives one day, and days=7 and days=31 give that many"` passed before and after.
+- Existing data: none affected.
+
+### A missing or malformed id in a booking request is a 404, not a 400
+- Symptom: `POST /api/appointments` with no `doctorId`, with `doctorId: "not-an-id"`, or with `patientId: {"$gt": ""}` all answer 404 "Not found", as if the doctor or patient did not exist, instead of telling the client that the request is wrong.
+- Root cause: `createAppointment` and `resolvePatient` in `backend/src/services/appointments.ts:89-99` pass the body value to `findById` unchecked, and the global handler answers every `CastError` with 404.
+- Fix: ids in a body are checked first (`readId`): a missing or malformed one is a 400 `VALIDATION`. An id in the URL path keeps its 404, and a well-formed id that does not exist is still a 404.
+- Verified by: `backend/tests/input.test.js › "a missing doctorId is a 400, not a 404"`, `› "a doctorId that is not an id is a 400"`, `› "a doctorId that is an object is a 400"` and `› "staff booking with patientId %j is a 400"` (all failed with `expected 404 to be 400`). The guards `› "an id that looks right but does not exist is a 404"` and `› "a bad id in the URL path is still a 404"` passed before and after.
+- Existing data: none affected.
+
+### A date that does not exist is accepted and moves to the next month
+- Symptom: booking `2099-02-30`, or asking for free slots on `2027-02-30`, is accepted and means 2 March. A staff member who mistypes the date books the wrong day without any warning.
+- Root cause: `readSlotInput` in `backend/src/services/appointments.ts:67` and `availability` in `backend/src/services/availability.ts:48` only check that the date looks like `YYYY-MM-DD`; JavaScript's date parsing rolls an impossible day into the next month.
+- Fix: a date must also exist (`isRealDate` in `services/time.ts` checks it reads back unchanged); otherwise 400 `VALIDATION`.
+- Verified by: `backend/tests/input.test.js › "booking 2099-02-30 is refused with 400, not booked on 2 March"` (failed: `expected 201 to be 400`) and `› "a date that does not exist is refused with 400"` (failed: `expected 200 to be 400`). The guard `› "2096-02-29 (a leap day) can be booked"` passed before and after.
+- Existing data: none found. Appointments are stored as real instants, so an earlier mistyped date shows as a booking on the following month's day; there is no record that would identify them.
+
+### A doctor can be saved with working hours that end before they start
+- Symptom: a doctor created with `workStart` 17:00 and `workEnd` 09:00 (or equal times) is accepted and then has no slots, so the booking page shows an empty day for them.
+- Root cause: the `Doctor` model in `backend/src/models/Doctor.ts:19` checks only that each time looks like `HH:mm`, not that the end is after the start.
+- Fix: a validator on `workEnd` requires it to be after `workStart`.
+- Verified by: `backend/tests/input.test.js › "workEnd before workStart is refused"` and `› "workEnd equal to workStart is refused"` (both failed: the doctor was created). The guard `› "ordinary working hours are accepted"` passed before and after.
+- Existing data: none affected; the four seeded doctors have valid hours.

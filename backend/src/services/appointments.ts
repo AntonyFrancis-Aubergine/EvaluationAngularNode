@@ -7,7 +7,7 @@ import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
 import { HttpError, isDuplicateKeyError } from '../errors.ts';
-import { DATE_RE, TIME_RE, toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
+import { DATE_RE, TIME_RE, toInstant, isRealDate, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
 const PATIENT_WINDOW_DAYS = 30;
@@ -64,10 +64,18 @@ function validateSlot(doctor: DoctorHours, startsAt: Date, endsAt: Date) {
   }
 }
 
-// FIXME(input checks): the date is only checked for its shape, so 2027-02-30 books 2 March
+const OBJECT_ID_RE = /^[0-9a-f]{24}$/i;
+
+// An id in a request body must be an id; a missing or malformed one is the client's mistake (400), not a 404.
+function readId(value: unknown, field: string) {
+  if (value === undefined || value === null || value === '') throw new HttpError(400, 'VALIDATION', `${field} is required.`);
+  if (typeof value !== 'string' || !OBJECT_ID_RE.test(value)) throw new HttpError(400, 'VALIDATION', `${field} must be an id.`);
+  return value;
+}
+
 function readSlotInput({ date, time }: AppointmentBody) {
-  if (typeof date !== 'string' || !DATE_RE.test(date)) {
-    throw new HttpError(400, 'VALIDATION', 'date must look like 2026-12-01.');
+  if (typeof date !== 'string' || !DATE_RE.test(date) || !isRealDate(date)) {
+    throw new HttpError(400, 'VALIDATION', 'date must be a real date that looks like 2026-12-01.');
   }
   if (typeof time !== 'string' || !TIME_RE.test(time)) {
     throw new HttpError(400, 'VALIDATION', 'time must look like 10:30.');
@@ -86,8 +94,7 @@ function readReason(reason: unknown) {
 async function resolvePatient(actor: Actor, patientId: unknown) {
   if (actor.role === 'patient') return actor._id;
   if (!patientId) throw new HttpError(400, 'VALIDATION', 'patientId is required when staff book.');
-  // FIXME(input checks): patientId is not checked to be an id, so a bad value reaches the database and comes back as a 404
-  const patient = await User.findById(patientId);
+  const patient = await User.findById(readId(patientId, 'patientId'));
   if (!patient || patient.role !== 'patient') {
     throw new HttpError(400, 'VALIDATION', 'patientId must belong to a patient.');
   }
@@ -95,8 +102,7 @@ async function resolvePatient(actor: Actor, patientId: unknown) {
 }
 
 async function createAppointment(actor: Actor, body: AppointmentBody) {
-  // FIXME(input checks): doctorId is not checked to be an id, so a missing or malformed one comes back as a 404, not a 400
-  const doctor = await Doctor.findById(body.doctorId);
+  const doctor = await Doctor.findById(readId(body.doctorId, 'doctorId'));
   if (!doctor || !doctor.active) throw new HttpError(404, 'NOT_FOUND', 'Doctor not found.');
 
   const patientId = await resolvePatient(actor, body.patientId);

@@ -57,8 +57,8 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 | `GET /api/auth/me` | logged in | the current user |
 | `PATCH /api/users/me` | logged in | update your own `name`, `email` and `timezone` (checked; anything else is ignored). A duplicate email gives 409 `EMAIL_TAKEN`. |
 | `GET /api/users/patients` | staff | patients, to pick one when booking for them |
-| `GET /api/doctors?q=` | logged in | active doctors, optionally filtered by name |
-| `GET /api/doctors/:id/availability?date=YYYY-MM-DD&days=N` | logged in | the doctor's slots for one or more days. A slot is `time`, `startsAt` and `available`, never who booked it or why. For a patient, `available` is also `false` beyond 30 days ahead (rule 6). |
+| `GET /api/doctors?q=` | logged in | active doctors, optionally filtered by name (`q` is one piece of text of at most 100 characters, matched as plain text) |
+| `GET /api/doctors/:id/availability?date=YYYY-MM-DD&days=N` | logged in | the doctor's slots for one or more days (`days` is a whole number from 1 to 31, `date` must be a real date). A slot is `time`, `startsAt` and `available`, never who booked it or why. For a patient, `available` is also `false` beyond 30 days ahead (rule 6). |
 | `GET /api/appointments?status=` | logged in | patients get their own, staff get all. Each carries its doctor and the patient's `_id`, `name` and `email`. |
 | `POST /api/appointments` | logged in | book `{ doctorId, date, time, reason }`. Staff also send `patientId`. |
 | `GET /api/appointments/:id` | its patient or staff | one appointment. Anyone else gets a 404. |

@@ -174,6 +174,11 @@ The assignment asks for every assumption or judgement call (especially where the
 **Evidence:** the brief only says "update the current user", and the `AGENTS.md` judgment rule says the server owns the role, ids and timestamps and a body is never copied onto a document. A duplicate email is answered with 409 `EMAIL_TAKEN`.
 **Revisit when:** reviewers expect an unknown field to be a 400, or a user must be able to change something else (for example a phone number).
 
+### A-006 Free-slots `days` is limited to 1–31, and the doctor search text to 100 characters (2026-11-28)
+**Assumption:** `GET /api/doctors/:id/availability?days=N` accepts a whole number from 1 to 31 (one day when left out), and `GET /api/doctors?q=` takes one piece of text of at most 100 characters; anything else is a 400 `VALIDATION`. The brief only says `days=N` and `q`.
+**Evidence:** a patient can book at most 30 days ahead, so a month of days is enough, and `days=400` ran 400 database queries in one request. A list or an object as `q` made no sense and `q=(` crashed the search.
+**Revisit when:** reviewers' tooling asks for more than 31 days at once (raise `MAX_DAYS` in `services/availability.ts`).
+
 ## With more time
 To be filled in at the end of the work.
 

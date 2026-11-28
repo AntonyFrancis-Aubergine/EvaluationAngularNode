@@ -9,7 +9,7 @@ Many users book at the same moment, through **two separate API processes on one 
 
 It exits 0 on PASS and 1 if either is broken. It only touches its own database, `clinicslot_stress`, and drops it at the end. Needs MongoDB running, and ports 4101 and 4102 free.
 
-`npm run stress -- --without-index` drops the unique index first, to prove the check can fail: it should find a double booking (exit 0 means "found it, as expected").
+`npm run stress -- --self-test` skips the servers and writes a double booking and an over-limit patient straight into the database, to prove the check can fail (exit 0 means it found both, as expected). Removing only the unique index no longer breaks a normal run, because the doctor write covers the same slot.
 
 ## What stops a double booking
 
@@ -33,7 +33,7 @@ A transaction alone is **not** enough: two transactions that insert different do
 
 ## When it might break
 
-- **Someone removes the index, the patient write or the doctor write.** The concurrency tests fail (and this script finds the index case).
+- **Someone removes the index, the patient write or the doctor write.** The concurrency tests fail.
 - **A database restored from a backup without the index**, or one that already has duplicates: the server stops at startup; cancel one of each pair, then start again.
 - **A new booking path that does not use `bookSlot`** (Part B reschedule or waitlist promotion written separately) would skip all the guards. Reuse `bookSlot`.
 

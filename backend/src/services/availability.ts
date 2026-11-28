@@ -4,7 +4,7 @@ import type { IDoctor } from '../models/Doctor.ts';
 import type { IUser } from '../models/User.ts';
 import { HttpError } from '../errors.ts';
 import { isWithinBookingWindow } from './appointments.ts';
-import { DATE_RE, toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
+import { DATE_RE, toInstant, isRealDate, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
 
 type DoctorHours = Pick<IDoctor, 'workStart' | 'workEnd' | 'slotMinutes'> & { _id: Types.ObjectId };
 
@@ -42,13 +42,25 @@ async function dayAvailability(doctor: DoctorHours, date: string, actor: Pick<IU
   return { date, slots };
 }
 
+const MAX_DAYS = 31;
+
+// One day when it is left out; otherwise a whole number from 1 to 31, so one request cannot ask for unlimited work.
+function readDays(value: unknown) {
+  if (value === undefined) return 1;
+  const days = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : 0;
+  if (days < 1 || days > MAX_DAYS) {
+    throw new HttpError(400, 'VALIDATION', `days must be a whole number from 1 to ${MAX_DAYS}.`);
+  }
+  return days;
+}
+
 // Query values arrive as text (or an array of text) and are checked below, so they are typed unknown.
 async function availability(doctor: DoctorHours, query: { date?: unknown; days?: unknown }, actor: Pick<IUser, 'role'>) {
-  const date = (query.date || todayInClinic()) as string;
-  // FIXME(input checks): only the shape is checked, so 2027-02-30 is accepted and means 2 March
-  if (!DATE_RE.test(date)) throw new HttpError(400, 'VALIDATION', 'date must look like 2026-12-01.');
-  // FIXME(input checks): days is not checked: 0, 1.5 and text are accepted, and days=400 runs 400 queries in a row
-  const days = Number(query.days) || 1;
+  const date = query.date === undefined || query.date === '' ? todayInClinic() : query.date;
+  if (typeof date !== 'string' || !DATE_RE.test(date) || !isRealDate(date)) {
+    throw new HttpError(400, 'VALIDATION', 'date must be a real date that looks like 2026-12-01.');
+  }
+  const days = readDays(query.days);
 
   const result = [];
   for (let i = 0; i < days; i += 1) {

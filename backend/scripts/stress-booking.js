@@ -1,26 +1,31 @@
 // Stress check for rules 5 and 8: many users book at the same moment through two separate API processes
 // that share one database, then the database itself is checked for the two invariants.
 //
-//   npm run stress                    both guards on; exits 1 if an invariant is broken
-//   npm run stress -- --without-index drops the unique index first, to show the check can fail
-//                                     (exits 0 when the broken state is detected, 1 if it is not)
+//   npm run stress                 exits 1 if an invariant is broken
+//   npm run stress -- --self-test  skips the servers and writes a double booking and an over-limit patient straight
+//                                  into the database, to show the check can fail (exit 0 when it finds both, 1 if not)
 //
 // It only ever touches its own database, `clinicslot_stress`, and drops it at the end (D-022).
 import { spawn } from 'node:child_process';
-import mongoose from 'mongoose';
-import * as db from '../src/db.ts';
-import User from '../src/models/User.ts';
-import Doctor from '../src/models/Doctor.ts';
-import Appointment from '../src/models/Appointment.ts';
-import { addDays, todayInClinic } from '../src/services/time.ts';
+import { fileURLToPath } from 'node:url';
+
+// The app needs a signing secret to load, and the two servers below get one too. Set it before the app is imported.
+process.env.JWT_SECRET ||= 'stress-secret';
+const { default: mongoose } = await import('mongoose');
+const db = await import('../src/db.ts');
+const { default: User } = await import('../src/models/User.ts');
+const { default: Doctor } = await import('../src/models/Doctor.ts');
+const { default: Appointment } = await import('../src/models/Appointment.ts');
+const { addDays, todayInClinic } = await import('../src/services/time.ts');
+const SERVER = fileURLToPath(new URL('../src/server.ts', import.meta.url));
 
 const DB_NAME = 'clinicslot_stress';
-const URL = `mongodb://127.0.0.1:27017/${DB_NAME}?replicaSet=rs0&directConnection=true`;
+const MONGO_URL = `mongodb://127.0.0.1:27017/${DB_NAME}?replicaSet=rs0&directConnection=true`;
 const PORTS = [4101, 4102];
 const USERS = 40;
-const withoutIndex = process.argv.includes('--without-index');
+const selfTest = process.argv.includes('--self-test');
 
-await db.connect(URL);
+await db.connect(MONGO_URL);
 if (mongoose.connection.name !== DB_NAME) throw new Error(`refusing to run on database "${mongoose.connection.name}"`);
 
 const servers = [];
@@ -38,15 +43,15 @@ try {
   ]);
 
   // Two API processes on the same database, like two instances behind a load balancer.
-  for (const port of PORTS) {
+  for (const port of selfTest ? [] : PORTS) {
     servers.push(
-      spawn(process.execPath, ['src/server.ts'], {
-        env: { ...process.env, PORT: String(port), MONGO_URL: URL, NODE_ENV: 'test', JWT_SECRET: 'stress-secret' },
+      spawn(process.execPath, [SERVER], {
+        env: { ...process.env, PORT: String(port), MONGO_URL, NODE_ENV: 'test' },
         stdio: 'ignore',
       }),
     );
   }
-  for (const port of PORTS) {
+  for (const port of selfTest ? [] : PORTS) {
     let ready = false;
     for (let i = 0; i < 100 && !ready; i += 1) {
       ready = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.ok, () => false);
@@ -56,7 +61,7 @@ try {
   }
 
   const json = { 'content-type': 'application/json' };
-  const tokens = await Promise.all(
+  const tokens = selfTest ? [] : await Promise.all(
     patients.map(async (p) => {
       const res = await fetch(`http://127.0.0.1:${PORTS[0]}/api/auth/login`, {
         method: 'POST',
@@ -92,23 +97,39 @@ try {
     console.log(`   ${label}: slots booked twice = ${doubleBooked.length}, patients over 3 upcoming = ${overLimit.length}`);
   }
 
-  if (withoutIndex) {
+  if (selfTest) {
+    // Break both rules directly in the database (the unique index would refuse the duplicate, so drop it first).
     await Appointment.collection.dropIndex('one_booked_per_doctor_and_start');
-    console.log('The unique index was dropped; the check below should find a double booking.');
+    const make = (patient, doctor, startsAt) => ({
+      doctor: doctor._id,
+      patient: patient._id,
+      createdBy: patient._id,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + 30 * 60 * 1000),
+    });
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const at = (hours) => new Date(tomorrow.getTime() + hours * 60 * 60 * 1000);
+    await Appointment.collection.insertMany([
+      make(patients[0], doctors[0], at(1)),
+      make(patients[1], doctors[0], at(1)),
+      ...[2, 3, 4, 5].map((h) => make(patients[2], doctors[1], at(h))),
+    ].map((doc) => ({ ...doc, status: 'booked', reason: '' })));
+    console.log('Wrote one double-booked slot and one patient with 4 upcoming appointments directly.');
+    await checkInvariants('self-test');
+  } else {
+    const sameSlot = await Promise.all(patients.map((_, i) => book(i, doctors[0], day(3), '10:00')));
+    console.log(`1. ${USERS} users book the same slot at once -> ${tally(sameSlot)}`);
+    await checkInvariants('after 1');
+
+    // Every user fires six requests at once. Some times fall outside Dr. Two's hours on purpose (they must be refused),
+    // and every valid slot is wanted by all users, so exactly one user may win each.
+    const wanted = [['09:00', 0, 4], ['09:30', 1, 5], ['10:00', 0, 6], ['10:20', 1, 4], ['11:00', 0, 5], ['11:20', 1, 6]];
+    const mixed = await Promise.all(
+      patients.flatMap((_, i) => wanted.map(([time, doctor, d]) => book(i, doctors[doctor], day(d), time))),
+    );
+    console.log(`2. ${USERS * wanted.length} mixed requests from ${USERS} users -> ${tally(mixed)}`);
+    await checkInvariants('after 2');
   }
-
-  const sameSlot = await Promise.all(patients.map((_, i) => book(i, doctors[0], day(3), '10:00')));
-  console.log(`1. ${USERS} users book the same slot at once -> ${tally(sameSlot)}`);
-  await checkInvariants('after 1');
-
-  // Every user fires six requests at once. Some times fall outside Dr. Two's hours on purpose (they must be refused),
-  // and every valid slot is wanted by all users, so exactly one user may win each.
-  const wanted = [['09:00', 0, 4], ['09:30', 1, 5], ['10:00', 0, 6], ['10:20', 1, 4], ['11:00', 0, 5], ['11:20', 1, 6]];
-  const mixed = await Promise.all(
-    patients.flatMap((_, i) => wanted.map(([time, doctor, d]) => book(i, doctors[doctor], day(d), time))),
-  );
-  console.log(`2. ${USERS * wanted.length} mixed requests from ${USERS} users -> ${tally(mixed)}`);
-  await checkInvariants('after 2');
 } catch (err) {
   failure = err;
 } finally {
@@ -121,14 +142,15 @@ if (failure) {
   console.error(`The stress run could not finish: ${failure.message}`);
   process.exit(1);
 }
-const ok = withoutIndex ? violations > 0 : violations === 0;
+// In a normal run nothing may be broken. In the self-test both broken states must be found (2 problems: 1 slot, 1 patient).
+const ok = selfTest ? violations === 2 : violations === 0;
 console.log(
   ok
-    ? withoutIndex
-      ? 'OK: without the index the check found a double booking, so it can fail.'
+    ? selfTest
+      ? 'OK: the check found the double booking and the patient over the limit, so it can fail.'
       : 'PASS: no slot was booked twice and no patient went over 3 upcoming appointments.'
-    : withoutIndex
-      ? 'UNEXPECTED: without the index the check found nothing, so it may not be able to fail.'
+    : selfTest
+      ? `UNEXPECTED: the self-test expected 2 problems and found ${violations}, so the check may not work.`
       : 'FAIL: an invariant is broken (see above).',
 );
 process.exit(ok ? 0 : 1);

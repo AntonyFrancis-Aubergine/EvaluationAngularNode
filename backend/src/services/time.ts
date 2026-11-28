@@ -26,6 +26,12 @@ interface ClinicParts {
 }
 
 // Clinic-local calendar parts for an instant.
+// True when the text is a date that exists: 2028-02-29 is, 2027-02-30 is not (it would read as 2 March).
+function isRealDate(date: string): boolean {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
 function clinicParts(instant: Date): ClinicParts {
   const parts: Record<string, string> = Object.fromEntries(
     partsFormatter.formatToParts(instant).map((p) => [p.type, p.value]),
@@ -62,6 +68,7 @@ export {
   DATE_RE,
   TIME_RE,
   toInstant,
+  isRealDate,
   clinicParts,
   minutesOf,
   formatMinutes,
