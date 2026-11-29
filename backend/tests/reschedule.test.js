@@ -132,6 +132,48 @@ describe('rescheduling (B1)', () => {
       expect((await Appointment.findById(mine._id)).status).toBe('booked');
     });
 
+    // Moving onto another slot the same patient already holds with that doctor: the 409 speaks to whoever is moving it
+    // ("You" for the patient, "That patient" for staff), whoever originally created the appointment.
+    describe('onto a slot the patient already holds', () => {
+      const ownClash = async (creatorToken, patientOfCreator) => {
+        const moved = (
+          await request(app)
+            .post('/api/appointments')
+            .set(auth(creatorToken))
+            .send({ doctorId: people.doctor.id, date: inDays(3), time: '10:00', ...patientOfCreator })
+        ).body;
+        await book(ashaToken, 3, '11:00');
+        return moved;
+      };
+
+      test('a patient moving their own appointment is told "You"', async () => {
+        const moved = await ownClash(ashaToken, {});
+
+        const res = await reschedule(ashaToken, moved._id, to(3, '11:00'));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.message).toBe('You already have an appointment at this time.');
+      });
+
+      test('a patient moving an appointment the front desk made for them is also told "You"', async () => {
+        const moved = await ownClash(deskToken, { patientId: people.asha.id });
+
+        const res = await reschedule(ashaToken, moved._id, to(3, '11:00'));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.message).toBe('You already have an appointment at this time.');
+      });
+
+      test('staff moving an appointment the patient made are told "That patient"', async () => {
+        const moved = await ownClash(ashaToken, {});
+
+        const res = await reschedule(deskToken, moved._id, to(3, '11:00'));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error.message).toBe('That patient already has an appointment at this time.');
+      });
+    });
+
     // Rules 2 and 6, and the past. Each is refused with its usual code and the appointment stays where it was.
     test.each([
       ['a time that has passed', 'IN_PAST', to(-1, '10:00')],
