@@ -234,7 +234,14 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Revisit when:** the collection must run against a database that is not reseeded (each request would then create its own data and clean up).
 
 ## With more time
-To be filled in at the end of the work.
+Roughly in the order I would do them. Each is also in the Backlog of `docs/ROADMAP.md` with where it lives.
+- **Push instead of poll.** The bell asks for the unread count every 30 seconds, so a notification can be 30 seconds late (D-029). Socket.IO or server-sent events would replace only that poll in `NotificationsStore`; the four endpoints stay. I did not do it because of the time limit.
+- **Pagination.** `GET /api/appointments` and `GET /api/notifications` return everything. Both need `limit` and a cursor, and the screens a "load more".
+- **Waitlist at scale.** A promotion tries the waiting patients in order, and one who is at the limit of 3 still costs two writes before being skipped (D-032). With very many waiting patients I would check the limit with a read first and accept a narrow race in the order, then measure. Entries for days that have passed stay in the database; a scheduled clean-up or an expiry index would remove them. A promoted patient is not checked against their other appointments (A-010).
+- **Notifications beyond the app.** The notification is written in the same transaction as the change (D-031). Email or push should leave that transaction and retry from a queue, so a slow channel never blocks a cancel.
+- **Safer defaults.** A login rate limit, an `engines` field so the Node requirement is enforced, and a seed that refuses to run against a database it was not told to (today it prints the database name and nothing more).
+- **CI.** Run both `npm run check` commands and the Postman collection (against a freshly seeded database) on every push; today nothing runs automatically.
+- **Small things I left.** Editing a visit reason has an endpoint but no screen, and it goes through a transaction it does not need; a failed move or join shows its error away from its button; the bell does not close on a click outside; the staff version of the reschedule panel and the patient's "slot just taken" screen are covered by the API or the specs but not on screen.
 
 ## How AI tools were used
 I used Claude Code, together with a personal set of workflow skills (`start-project`, `new-task`, `bug-fix`, `check-milestone`, `commit-message`), throughout this project.
@@ -242,4 +249,9 @@ I used Claude Code, together with a personal set of workflow skills (`start-proj
 - **What Claude Code did:** it planned and ran the stack migration steps, drafted the tests (backend and frontend) and the fixes, and wrote first drafts of these documents.
 - **What I did:** I reviewed every diff and approved each step. Work stops at approval gates, and each failing test is committed before its fix.
 
-I will add specifics for the bug fixes and features at the end of the work.
+Specifics:
+- **The loop.** Every business rule (Part A) and every feature (Part B) ran the same way: a read-only walkthrough of the code, my decisions on each open question one at a time, a commit of the failing tests (plus the contract), then a commit of the fix or feature with its docs. The history shows it: `test:` before `fix:` or `feat:`.
+- **Decisions were mine.** The options and the reasons are in the D- and A- entries above. For example, I chose to promote the waitlist inside the cancel transaction (D-032), to write the notification in the same transaction (D-031), to poll instead of using Socket.IO because of the deadline (D-029), and, in the last review, what to fix and what to leave among seven weaknesses.
+- **Checking the checks.** For every fix and feature the code was broken on purpose, one change at a time, to confirm a test fails and then the change was undone (the lists are in the ROADMAP evidence). That caught a test that passed for the wrong reason (promoting on a move to the same time first passed all its tests), and the 404 tests that would have passed even with the route missing.
+- **Real runs.** Besides the tests, each feature was run against a real API and a throwaway database, the screens were checked in a browser (Claude in Chrome for the waitlist; by hand for notifications and the reschedule panel), and the Postman collection was run with the Postman CLI and opened in the Postman app.
+- **Understanding.** Each feature ended with explain-back questions about its riskiest parts (kept open for me to answer), and I keep private study notes, outside the repository, that explain the files and the decisions. They are how I prepare for the live session.
