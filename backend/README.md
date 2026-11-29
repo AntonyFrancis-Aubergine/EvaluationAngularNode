@@ -37,7 +37,7 @@ Read from `.env` (copied from `.env.example`) or from the real environment. Node
 |---|---|
 | `npm start` | Runs the server once (`node src/server.ts`) |
 | `npm run dev` | Runs the server and restarts it when a file changes |
-| `npm run seed` | **Deletes all users, doctors and appointments** in the `MONGO_URL` database (the default is the development database), then creates the demo data. It leaves notifications and waitlist entries alone. Set `MONGO_URL` to a throwaway database to try things out. |
+| `npm run seed` | **Deletes all users, doctors, appointments, notifications and waitlist entries** in the `MONGO_URL` database (the default is the development database), then creates the demo data. It prints the name and host of the database first. Set `MONGO_URL` to a throwaway database to try things out. |
 | `npm test` | Runs the tests once with Vitest. Needs MongoDB running. |
 | `npx tsc --noEmit` | Type-checks `src/` (strict mode). It never writes files. |
 | `npm run lint` | ESLint over the backend, then over `../shared`: no `any`, `import type` for types, `===`. |
@@ -65,7 +65,7 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 | `PATCH /api/appointments/:id` | its patient or staff | change the visit reason of an upcoming appointment (400 `ALREADY_STARTED` once it has started) |
 | `POST /api/appointments/:id/cancel` | its patient or staff | cancel an upcoming appointment, with an optional `reason` (400 `NOT_ACTIVE` if it is not booked, 400 `ALREADY_STARTED` once it has started) |
 | `POST /api/appointments/:id/reschedule` | its patient or staff | move an upcoming appointment to `{ date, time }`: same id, every booking rule applies to the new time, the limit of 3 is not counted again. 409 `SLOT_TAKEN` leaves it unchanged. 400 `NOT_ACTIVE` / `ALREADY_STARTED` as for cancel. |
-| `POST /api/waitlist` | patients | join the waitlist for `{ doctorId, date }` (a clinic day, today to 30 days ahead). 201 with the entry; 409 `ALREADY_ON_WAITLIST` for the same doctor and day twice. Staff get 403. |
+| `POST /api/waitlist` | patients | join the waitlist for `{ doctorId, date }` (a clinic day, today to 30 days ahead). 201 with the entry; 409 `ALREADY_ON_WAITLIST` for the same doctor and day twice; 400 `IN_PAST` for a day that has passed, or for today once the doctor's last slot has started. Staff get 403. |
 | `GET /api/waitlist` | patients | your entries, earliest day first (days that have passed are left out), each with the doctor's `_id`, `name` and `specialty` |
 | `DELETE /api/waitlist/:id` | patients | leave the waitlist: 204, and 404 for anyone else's entry |
 | `GET /api/notifications` | logged in | your notifications, newest first: `_id`, `type` (`appointment_cancelled`, `appointment_rescheduled`, `waitlist_promoted`), `message`, `appointment`, `read`, `createdAt`. Only patients receive any, so staff get `[]`. |

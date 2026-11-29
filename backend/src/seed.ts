@@ -2,12 +2,22 @@ import * as db from './db.ts';
 import User from './models/User.ts';
 import Doctor from './models/Doctor.ts';
 import Appointment from './models/Appointment.ts';
+import Notification from './models/Notification.ts';
+import Waitlist from './models/Waitlist.ts';
 
 const PASSWORD = 'password123';
 
 async function seed() {
-  await db.connect();
-  await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({})]);
+  const connection = await db.connect();
+  // Say which database is about to be emptied (its name and host, never a password), so a wrong MONGO_URL is seen at once
+  console.log(`Seeding the database "${connection.name}" on ${connection.host}: its users, doctors, appointments, notifications and waitlist entries are deleted first.`);
+  await Promise.all([
+    User.deleteMany({}),
+    Doctor.deleteMany({}),
+    Appointment.deleteMany({}),
+    Notification.deleteMany({}),
+    Waitlist.deleteMany({}),
+  ]);
 
   const passwordHash = await User.hashPassword(PASSWORD);
   await User.create([

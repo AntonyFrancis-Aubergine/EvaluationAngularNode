@@ -134,6 +134,19 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - What could the response leak? The entry's doctor name and specialty; never the patient or other people's entries.
 **Status:** Done
 
+### [M4b] Review of Part B: seven weaknesses (2026-11-29)
+**Story:** As the developer, after reviewing the day's work, I decide each weakness found and fix the ones that matter, test first (failing tests in `6dffbf4`, the fixes in the commit after it).
+**Outcome per weakness** (each names its evidence):
+- [x] **1. "Join waitlist" offered on a day that is over / beyond 30 days.** The Book page offers it only when at least one time is still to come, all of those are taken, and the date is within 30 days (`BookStore.canJoinWaitlist`); the API refuses a join for today once the doctor's last slot has started (400 `IN_PAST`, "That day is over for this doctor.", `lastSlotHasStarted` in `services/waitlist.ts`; A-010). Day 31 and later was already refused (400 `TOO_FAR_AHEAD`). → `waitlist.test.js › "today"` (4 tests, with the clock fixed so they do not depend on when they run; 2 failed before), `book.component.spec.ts › "joining the waitlist"` (3 new specs; 2 failed before). Mutations that failed the named tests: the API check removed, `<=` changed to `<` (the minute the last slot starts), every time counted instead of the ones to come, no 30-day limit on the screen. Checked on screen on a throwaway database: before the fix, at 15:15 Dr. Neha's finished day (all 16 times greyed) offered Join with "Every time on this day is taken"; after it, no Join and no notice; Dr. Arjun's today (7 times to come) none; a full future day still offers it; a day typed in 31 days ahead none. Real API with the real clock: Neha today 400, Arjun today 201, day 31 400, tomorrow 201.
+- [x] **2. Staff saw "You already have an appointment…".** When staff book a slot the patient already holds, the 409 `SLOT_TAKEN` says "That patient already has an appointment at this time."; a patient still gets "You…". → `waitlist.test.js › "booking a slot you already hold"` (failed before); mutation: the "You" wording for staff.
+- [x] **3. Postman collection not opened in the app.** Opened by the developer in the Postman app (the nine folders and the files showed); the collection ran again from the CLI against the new code: 132 requests, 267 assertions, 0 failed. The scaffolding the app and the CLI write (`api-collection/.postman/`, `postman/globals/`) is now in `.gitignore`, with `.claude/`.
+- [x] **4. Skipped waitlist candidates cost writes** and **5. A reason edit opens a transaction it does not need:** left as they are, on purpose (correct, and only matter at a scale or in an API-only path this clinic does not have); described in the Backlog below and in "With more time".
+- [x] **6. Tests that passed by absence.** The 404 tests of reschedule, notifications and the waitlist now check the service's own message ("Appointment not found.", "Notification not found.", "Waitlist entry not found."; "Not found." for a malformed id), so the catch-all "Route not found." cannot satisfy them; a spec checks that the Move button is disabled until a time is chosen. Mutations: each of the three routes missing (6, 30 and 6 tests failed; the old status-only checks would have passed), and the Move button enabled without a time.
+- [x] **7. The seed left ghost rows.** `npm run seed` also deletes notifications and waitlist entries, and prints the name and host of the database before it deletes anything. Checked on a throwaway database (2 waitlist entries and 10 appointments gone after a reseed; the line was printed). The seed has no test.
+**Results:** backend `npm run check` 263 tests in 20 files; frontend `npm run check` 81 specs in 9 files; initial bundle 302.79 kB.
+**Test changes:** the existing waitlist test "today is allowed" depended on the time of day (it would have failed after 16:30 once the API refused a day that is over); it is replaced by four tests with a fixed clock (only `Date` is faked, and the login happens after the clock is set). No assertion was weakened.
+**Status:** Done
+
 ### [M5a] API collection
 **Story:** As a reviewer, I can import one Postman collection and run every endpoint, with its failure cases, against a seeded API.
 **Acceptance** (each names its evidence):
@@ -158,10 +171,8 @@ Open items:
 - Reschedule has no test that fails when only the doctor write is removed from `bookSlot`: it needs two overlapping moves with different start times, which only arise if a doctor's slot length changes (the booking version is in `tests/concurrency.test.js`) → `backend/tests/reschedule.test.js`.
 - No test races a cancel against a reschedule of the same appointment, so the "still booked and not started" condition in the update itself (`moveAppointment`) is covered only by the earlier check, not by a race → `backend/tests/reschedule.test.js`.
 - The reschedule panel is only tested for a patient; the staff version (no latest date on the picker, any patient's appointment) has no spec → `appointments.component.spec.ts`.
-- The "Move appointment" button is disabled until a time is chosen, but no spec fails without that (the store ignores a move with no time) → `reschedule-panel.component.html`.
 - A failed move shows its error at the top of the page, not inside the panel, so on a long list it can be out of sight → `appointments.component.html`.
 - The patient's "That slot has just been taken." screen of the reschedule panel (a 409 from another window) has not been checked in a real browser; the specs and the real API cover it → M2 evidence in this file.
-- `my_docs/PROJECT_WALKTHROUGH.md` (not in git) has no reschedule chapter yet.
 - `GET /api/notifications` has no pagination, like the appointments list → `backend/src/services/notifications.ts` (`listNotifications`).
 - While the bell's list is open, a new notification (the count goes up at the next poll) does not reload the list until it is reopened → `frontend/src/app/ui/notification-bell.component.ts`.
 - The unread count is polled every 30 seconds, so a new notification shows up to 30 seconds late; Socket.IO or server-sent events would remove the wait (D-029).
@@ -169,9 +180,10 @@ Open items:
 - Waitlist entries for days that have passed stay in the database (the list hides them) → `backend/src/services/waitlist.ts`.
 - The Waitlist page is loaded when it opens, so an entry that was just promoted stays on screen until the page is reopened → `frontend/src/app/pages/waitlist/`.
 - A patient promoted into a slot is not checked against their other appointments (another doctor, the same time) → A-010.
-- `npm run seed` clears users, doctors and appointments but not the notifications or waitlist entries, so stale ones for users that no longer exist stay behind → `backend/src/seed.ts`.
-- On the Book page the error of a failed join or booking appears below the reason box, a long way from the button that caused it → `frontend/src/app/pages/book/book.component.html`.
-- The API collection needs a freshly seeded database and a running API; nothing runs it automatically (no CI) → `api-collection/README.md`.
+- On the Book page the error of a failed join appears below the reason box, a long way from the Join button (the booking error sits right above its button) → `frontend/src/app/pages/book/book.component.html`.
+- A waitlist promotion tries every waiting patient in order and, for one who is at the limit of 3, still writes the patient's and the doctor's records before the limit check rejects them; with very many waiting patients this makes a long transaction with more write conflicts. It is correct at clinic scale and is revisited when promotions become slow (D-032) → `backend/src/services/promotion.ts`.
+- Editing a visit reason (`PATCH /api/appointments/:id`, an endpoint of the original app that no screen calls) goes through the same transaction as a cancel, which it does not need → `backend/src/services/appointments.ts` (`changeUpcoming`).
+- The API collection needs a freshly seeded database and a running API; nothing runs it automatically (no CI) → `api-collection/README.md`. (It was run with the Postman CLI and opened in the Postman app by the developer on 2026-11-29.)
 - The items under "Left for later" in the Part A list above.
 
 Fixed (each has its entry in `FINDINGS.md`):

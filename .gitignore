@@ -7,3 +7,10 @@ coverage/
 .DS_Store
 
 my_docs/
+
+# Written by the Postman app and CLI when the folder is opened: tied to a Postman account, not part of the project
+api-collection/.postman/
+api-collection/postman/globals/
+
+# The editor's own folder (settings, worktrees), not part of the project
+.claude/

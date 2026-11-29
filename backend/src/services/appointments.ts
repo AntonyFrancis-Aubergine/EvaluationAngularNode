@@ -145,11 +145,18 @@ async function writeBooking(booking: Booking, session: ClientSession) {
     .select('patient')
     .session(session);
   if (clash) {
-    // Booking a slot you already hold is still a 409 SLOT_TAKEN, but says whose it is
+    // Booking a slot the patient already holds is still a 409 SLOT_TAKEN, but says whose it is: "You" when the patient is the
+    // one booking, "That patient" when staff book for them (the person reading it is not the patient).
+    const ownSlot = clash.patient.equals(booking.patientId);
+    const bookedByPatient = booking.createdBy.equals(booking.patientId);
     throw new HttpError(
       409,
       'SLOT_TAKEN',
-      clash.patient.equals(booking.patientId) ? 'You already have an appointment at this time.' : 'That slot has just been taken.',
+      !ownSlot
+        ? 'That slot has just been taken.'
+        : bookedByPatient
+          ? 'You already have an appointment at this time.'
+          : 'That patient already has an appointment at this time.',
     );
   }
 

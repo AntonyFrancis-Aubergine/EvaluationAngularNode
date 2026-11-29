@@ -1,11 +1,12 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, from, switchMap } from 'rxjs';
-import { bookBody, check, waitlistBody } from 'clinicslot-shared';
+import { PATIENT_WINDOW_DAYS, bookBody, check, waitlistBody } from 'clinicslot-shared';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import type { AppError } from '../../core/error-message';
 import { attempt } from '../../core/error-message';
+import { clinicDayPlus } from '../../core/format-time';
 import type { Doctor, Slot, User } from '../../core/models';
 
 type Patient = Pick<User, '_id' | 'name' | 'email'>;
@@ -28,6 +29,7 @@ export class BookStore {
   readonly #slot = signal<Slot | null>(null);
   readonly #saving = signal(false);
   readonly #joining = signal(false);
+  readonly #date = signal(''); // the day the free times are for, as the page last asked for it
   readonly #bookError = signal<AppError | null>(null);
 
   readonly doctors = this.#doctors.asReadonly();
@@ -41,17 +43,23 @@ export class BookStore {
   readonly slot = this.#slot.asReadonly();
   readonly saving = this.#saving.asReadonly();
   readonly joining = this.#joining.asReadonly();
-  // The waitlist is offered when the day has times and every one is taken (not when the doctor has no times that day, and not to
-  // staff, who cannot join). The API would accept a join on any day (A-010); the full day is the screen's rule.
-  readonly canJoinWaitlist = computed(
-    () =>
+  // The waitlist is offered when the day still has times to come and every one of them is taken. Not when the doctor has no times
+  // that day, not when every time has already started (the day is over: nothing can be freed), not for a day beyond the 30 days a
+  // patient can book, and not to staff, who cannot join. The API accepts a join on a day with free times (A-010); that "full day"
+  // is the screen's rule. The clock is read when the free times load or change; it does not tick.
+  readonly canJoinWaitlist = computed(() => {
+    const now = Date.now();
+    const toCome = this.#slots().filter((slot) => Date.parse(slot.startsAt) > now);
+    return (
       !this.#auth.isStaff() &&
       !!this.#doctor() &&
       !this.#slotsLoading() &&
       !this.#slotsError() &&
-      this.#slots().length > 0 &&
-      this.#slots().every((slot) => !slot.available),
-  );
+      this.#date() <= clinicDayPlus(PATIENT_WINDOW_DAYS) &&
+      toCome.length > 0 &&
+      toCome.every((slot) => !slot.available)
+    );
+  });
   readonly bookError = this.#bookError.asReadonly();
 
   // Two real streams. The search waits for a quiet moment before it asks. Only the answer for the latest request is used
@@ -114,6 +122,7 @@ export class BookStore {
   // Also the Retry of the free times. No doctor or no date: nothing to show, and no old slot stays chosen.
   loadSlots(date: string): void {
     const doctor = this.#doctor();
+    this.#date.set(date);
     this.#slot.set(null);
     this.#slotsError.set(null);
     this.#bookError.set(null);
