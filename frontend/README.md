@@ -49,6 +49,7 @@ src/
       auth.service.ts      the logged-in user (a read-only signal), login (Promise<boolean>) and the token
       auth.interceptor.ts  adds the token to requests and logs out on a 401
       auth.guard.ts        sends logged-out users to /login?returnUrl=...
+      patient.guard.ts     sends anyone who is not a patient away from the waitlist page
       error-message.ts     the text shown to the user, and whether a failure is temporary (Retry) or permanent
       format-time.ts       formats a time on the user's profile time zone, and today's date on the clinic calendar
       models.ts            the types the API returns
@@ -61,6 +62,7 @@ src/
       login/               the login form
       book/                book.component (smart) + book.store, doctor-list and slot-picker (presentational)
       appointments/        appointments.component (smart) + appointments.store, appointments-table, cancel-action and reschedule-panel
+      waitlist/            waitlist.component (smart) + waitlist.store and waitlist-table (patients only)
   environments/environment.ts
 ```
 
@@ -68,6 +70,7 @@ src/
 
 - **Login:** the token and the user are kept in `localStorage` (`clinicslot.token` and `clinicslot.user`). The interceptor sends the token on every request and logs the user out when the API answers 401.
 - **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot; a patient's date picker stops 30 clinic days ahead, staff have no limit. `appointments` lists appointments with a Reason column (the visit reason, or "Cancelled: <why>"; shown to the patient and to staff, rule 7), cancels upcoming ones, and moves them ("Reschedule…": pick a day and one of the doctor's free times; a taken slot shows "That slot has just been taken." and the appointment keeps its time), and refreshes itself every 15 seconds while the page is open (it stops when you leave, and keeps trying after an error).
+- **Waitlist:** on the Book page, when every time of the chosen day is taken, a patient sees "Join waitlist" (not staff, and not when the doctor has no times that day). Joining opens the Waitlist page (header link, patients only), which lists the entries and removes them. A freed slot is given to the earliest entry by the API, and the patient is told by the bell; the list is loaded when the page opens, not polled.
 - **Notifications:** a patient's header shows a bell with the unread count, asked every 30 seconds (D-029). Opening it loads the list; each unread item can be marked read, or all at once. It stops and forgets everything at logout. Staff have no bell.
 - **Times:** the booking screen shows clinic time (Asia/Kolkata). Every other screen shows the user's profile time zone: the appointments store formats each time with `formatWhen` in `core/format-time.ts` (the date pipe cannot take zone names). A new screen that shows a time must do the same.
 

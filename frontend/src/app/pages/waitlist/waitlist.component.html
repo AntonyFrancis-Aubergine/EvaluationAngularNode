@@ -1,0 +1,14 @@
+<h1>My waitlist</h1>
+<p class="text-sm text-muted">
+  If a time frees up for one of these days, the earliest person on the list is booked in automatically, and you get a notification.
+</p>
+
+@if (store.error(); as error) {
+  <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="onRetry()" />
+}
+
+@if (store.loading()) {
+  <p class="text-sm text-muted">Loading your waitlist…</p>
+} @else {
+  <app-waitlist-table [rows]="store.rows()" [removingId]="store.removingId()" (remove)="onRemove($event)" />
+}

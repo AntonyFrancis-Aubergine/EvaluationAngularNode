@@ -1,7 +1,7 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, from, switchMap } from 'rxjs';
-import { bookBody, check } from 'clinicslot-shared';
+import { bookBody, check, waitlistBody } from 'clinicslot-shared';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import type { AppError } from '../../core/error-message';
@@ -27,6 +27,7 @@ export class BookStore {
   readonly #slotsError = signal<AppError | null>(null);
   readonly #slot = signal<Slot | null>(null);
   readonly #saving = signal(false);
+  readonly #joining = signal(false);
   readonly #bookError = signal<AppError | null>(null);
 
   readonly doctors = this.#doctors.asReadonly();
@@ -39,6 +40,18 @@ export class BookStore {
   readonly slotsError = this.#slotsError.asReadonly();
   readonly slot = this.#slot.asReadonly();
   readonly saving = this.#saving.asReadonly();
+  readonly joining = this.#joining.asReadonly();
+  // The waitlist is offered when the day has times and every one is taken (not when the doctor has no times that day, and not to
+  // staff, who cannot join). The API would accept a join on any day (A-010); the full day is the screen's rule.
+  readonly canJoinWaitlist = computed(
+    () =>
+      !this.#auth.isStaff() &&
+      !!this.#doctor() &&
+      !this.#slotsLoading() &&
+      !this.#slotsError() &&
+      this.#slots().length > 0 &&
+      this.#slots().every((slot) => !slot.available),
+  );
   readonly bookError = this.#bookError.asReadonly();
 
   // Two real streams. The search waits for a quiet moment before it asks. Only the answer for the latest request is used
@@ -142,6 +155,25 @@ export class BookStore {
     if ('data' in result) return true;
     this.loadSlots(form.date); // the slot may have been taken: show what is free now (this also clears the old error)
     this.#bookError.set({ ...result.error, temporary: false }); // pressing Book again is the retry
+    return false;
+  }
+
+  // true when the patient is on the waitlist for the chosen doctor and day; on failure the error is set (a second join of the
+  // same day says so). A second click while one is on its way is ignored.
+  async joinWaitlist(date: string): Promise<boolean> {
+    const doctor = this.#doctor();
+    if (!doctor || this.#joining()) return false;
+    const checked = check(waitlistBody, { doctorId: doctor._id, date });
+    if (checked.error !== undefined) {
+      this.#bookError.set({ message: checked.error, temporary: false });
+      return false;
+    }
+    this.#joining.set(true);
+    this.#bookError.set(null);
+    const result = await attempt(this.#api.joinWaitlist(checked.data));
+    this.#joining.set(false);
+    if ('data' in result) return true;
+    this.#bookError.set({ ...result.error, temporary: false }); // pressing the same button again is the retry
     return false;
   }
 }

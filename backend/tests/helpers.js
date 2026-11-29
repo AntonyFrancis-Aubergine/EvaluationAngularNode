@@ -29,6 +29,7 @@ async function reset() {
     Doctor.deleteMany({}),
     Appointment.deleteMany({}),
     mongoose.connection.collection('notifications').deleteMany({}), // by name: the collection may not exist yet
+    mongoose.connection.collection('waitlists').deleteMany({}),
   ]);
   const passwordHash = await User.hashPassword(PASSWORD);
   const [admin, receptionist, asha, rohan] = await User.create([

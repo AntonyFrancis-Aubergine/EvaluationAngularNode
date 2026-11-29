@@ -114,10 +114,29 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - What could the response leak? Only the six fields: no `user`, and no cancel reason.
 **Status:** Done
 
+### [M4] Waitlist
+**Story:** As a patient, when a day has no free times, I can join a waitlist and be booked in automatically if a slot frees up, so that I do not have to keep checking.
+**Acceptance** (each names its evidence):
+- [x] `POST /api/waitlist` returns 201 with the entry for a patient; the same doctor and day twice (also at the same moment) is a 409; checks for the body, the doctor, past days and the 30-day window; staff get 403 → `backend/tests/waitlist.test.js › "joining the waitlist (B2)"` (failed with 404 before the feature)
+- [x] `GET` lists only the caller's entries, earliest day first, without past days; `DELETE` removes only the caller's own (404 otherwise) → `› "seeing and leaving the waitlist (B2)"`
+- [x] A cancelled slot, or one moved away from, goes to the oldest entry for that doctor and day: the appointment, the removed entry and a `waitlist_promoted` notification; nothing for a same-time move or a failed attempt → `› "a freed slot goes to the waitlist (invariant 10)"`
+- [x] A patient at the limit is skipped and keeps their entry; the patient who freed the slot is skipped; a patient who holds another slot that day can still be promoted → `› "who can still take it"`
+- [x] All or nothing, and at the same moment: a failed promotion undoes the cancel; two slots freed at once give each waiting patient one; one entry never gets two; the waitlist wins a slot over a simultaneous ordinary booking (rules 5 and 8) → `› "all or nothing, and at the same moment"`
+- [x] Booking a slot you already hold says so (409 `SLOT_TAKEN`, same code) → `› "booking a slot you already hold"`
+- [x] The Book page offers "Join waitlist" only for a full day (not for staff), the Waitlist page lists and removes entries, staff are sent away, and the header link is for patients → `book.component.spec.ts › "joining the waitlist"`, `waitlist.component.spec.ts`, `app.component.spec.ts` (failed before)
+**Mutations** (17 backend, 8 frontend; each failed the named tests, then was undone; one backend mutation, promoting on a same-time move, first passed, so its test now also checks that the move succeeds): backend: no promotion on cancel or move, promotion on a same-time move, the patient who freed the slot not skipped, newest first, a patient at the limit blocking the cancel, the entry not used up, `createdBy` wrong, no notification, the own-slot message, staff allowed, the list or delete not scoped, no window, past days listed or joinable, no unique index; frontend: the join offered on any day or to staff or with no times, no double-click guard on join or remove, an optimistic remove, staff allowed on the page, the link for everyone.
+**Real server:** against a throwaway database (dropped): a join gave 201 with the six documented fields of an entry, a second join 409, staff 403, the list only the caller's; a staff cancel gave the oldest entry the slot (booked, with no reason), used up the entry, wrote `waitlist_promoted` for the promoted patient and `appointment_cancelled` for the other; leaving gave 204 and a second delete 404. Not checked on screen yet (the Chrome extension was not connected); initial bundle 302.79 kB (was 298.13).
+**Test changes:** `waitlist.test.js › "if nobody on the list can take it…"` booked the same times for two patients, so the second patient's bookings clashed; the test now gives them different times. `› "a move to the time it already has…"` also asserts that the move succeeds and the booking is unchanged. No assertion was weakened.
+**Threat check:**
+- Who may call this? Patients only (403 for staff), each scoped to their own entries; 404 for someone else's.
+- What happens with concurrent or duplicate calls? The unique index refuses a duplicate join; a promotion is one transaction through the guarded booking write, and a simultaneous promotion of the same entry conflicts and retries.
+- Which inputs does the client control, and which must the server own? Only the doctor and the day; the patient is the token's, the appointment's fields and `createdBy` are written by the server.
+- What could the response leak? The entry's doctor name and specialty; never the patient or other people's entries.
+**Status:** Done
+
 ---
 
 ## Next
-- **M4 — Waitlist:** `POST /api/waitlist`, `GET /api/waitlist`, `DELETE /api/waitlist/:id`, patients only, no duplicate doctor and date entry. A freed slot (cancelled or rescheduled away) goes automatically to the earliest eligible entry. UI: "Join waitlist" on a full day, plus show and remove entries.
 - **M5 — Write-up:** the API collection in `api-collection/` covering every endpoint with failure cases, final `DECISIONS.md` (with what we would do with more time and the AI-use specifics), README check (setup steps, versions and commands).
 
 ## Backlog
@@ -137,6 +156,9 @@ Open items:
 - While the bell's list is open, a new notification (the count goes up at the next poll) does not reload the list until it is reopened → `frontend/src/app/ui/notification-bell.component.ts`.
 - The unread count is polled every 30 seconds, so a new notification shows up to 30 seconds late; Socket.IO or server-sent events would remove the wait (D-029).
 - The bell is not closed by a click outside the panel, only by Escape or a second click on the bell → `notification-bell.component.html`.
+- Waitlist entries for days that have passed stay in the database (the list hides them) → `backend/src/services/waitlist.ts`.
+- The Waitlist page is loaded when it opens, so an entry that was just promoted stays on screen until the page is reopened → `frontend/src/app/pages/waitlist/`.
+- A patient promoted into a slot is not checked against their other appointments (another doctor, the same time) → A-010.
 - The items under "Left for later" in the Part A list above.
 
 Fixed (each has its entry in `FINDINGS.md`):

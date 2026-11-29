@@ -68,4 +68,8 @@ export class BookComponent {
   protected async onBook(): Promise<void> {
     if (await this.store.book(this.form.getRawValue())) await this.router.navigate(['/appointments']);
   }
+
+  protected async onJoinWaitlist(): Promise<void> {
+    if (await this.store.joinWaitlist(this.form.controls.date.value)) await this.router.navigate(['/waitlist']);
+  }
 }

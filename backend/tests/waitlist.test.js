@@ -15,7 +15,6 @@ let deskToken;
 let adminToken;
 beforeEach(async () => {
   people = await reset();
-  await mongoose.connection.collection('waitlists').deleteMany({});
   ashaToken = await tokenFor(people.asha);
   rohanToken = await tokenFor(people.rohan);
   deskToken = await tokenFor(people.receptionist);
@@ -304,8 +303,10 @@ describe('a freed slot goes to the waitlist (invariant 10)', () => {
   });
 
   test('a move to the time it already has frees nothing, so nobody is promoted', async () => {
-    await reschedule(ashaToken, asha10._id, 3, '10:00');
+    const res = await reschedule(ashaToken, asha10._id, 3, '10:00');
 
+    expect(res.status).toBe(200);
+    expect(String((await bookedAt(3, '10:00'))[0].patient)).toBe(String(people.asha._id));
     expect((await entries(rohanToken)).body).toHaveLength(1);
     expect(await upcomingOf(people.rohan)).toHaveLength(0);
     expect(await notes(rohanToken)).toEqual([]);
@@ -383,8 +384,8 @@ describe('a freed slot goes to the waitlist (invariant 10)', () => {
     });
 
     test('if nobody on the list can take it, the slot stays free and the cancel still works', async () => {
-      for (const who of [{ token: rohanToken, user: people.rohan }, { token: meera.token, user: meera.patient }]) {
-        for (const day of [10, 11, 12]) await book(who.token, day);
+      for (const [token, time] of [[rohanToken, '10:00'], [meera.token, '11:00']]) {
+        for (const day of [10, 11, 12]) await book(token, day, time); // different times: one doctor cannot see two at once
       }
 
       const res = await cancel(ashaToken, asha10._id);

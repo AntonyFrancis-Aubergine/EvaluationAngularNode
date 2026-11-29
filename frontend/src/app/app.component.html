@@ -12,6 +12,11 @@
       <a class="border-b-2 border-transparent py-1 text-muted no-underline" routerLink="/book" routerLinkActive="!border-accent !text-ink">
         Book
       </a>
+      @if (user.role === 'patient') {
+        <a class="border-b-2 border-transparent py-1 text-muted no-underline" routerLink="/waitlist" routerLinkActive="!border-accent !text-ink">
+          Waitlist
+        </a>
+      }
     </nav>
     @if (user.role === 'patient') {
       <app-notification-bell />

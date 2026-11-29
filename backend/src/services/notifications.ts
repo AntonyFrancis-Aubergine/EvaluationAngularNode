@@ -20,17 +20,19 @@ const PUBLIC_FIELDS = 'type message appointment read createdAt';
 // The time in the text is written in the patient's profile time zone as it is now (A-009).
 export async function notifyPatient(
   session: ClientSession,
-  notification: { type: Extract<NotificationType, 'appointment_cancelled' | 'appointment_rescheduled'>; patientId: Types.ObjectId; doctorId: Types.ObjectId; appointmentId: Types.ObjectId; startsAt: Date },
+  notification: { type: NotificationType; patientId: Types.ObjectId; doctorId: Types.ObjectId; appointmentId: Types.ObjectId; startsAt: Date },
 ) {
   const [doctor, patient] = await Promise.all([
     Doctor.findById(notification.doctorId).session(session),
     User.findById(notification.patientId).select('timezone').session(session),
   ]);
   const when = formatInZone(notification.startsAt, patient?.timezone ?? 'Asia/Kolkata');
-  const message =
-    notification.type === 'appointment_cancelled'
-      ? `Your appointment with ${doctor?.name ?? 'the doctor'} on ${when} was cancelled by the clinic.`
-      : `Your appointment with ${doctor?.name ?? 'the doctor'} was moved to ${when}.`;
+  const doctorName = doctor?.name ?? 'the doctor';
+  const message = {
+    appointment_cancelled: `Your appointment with ${doctorName} on ${when} was cancelled by the clinic.`,
+    appointment_rescheduled: `Your appointment with ${doctorName} was moved to ${when}.`,
+    waitlist_promoted: `A slot opened up and you have been booked with ${doctorName} on ${when} from your waitlist.`,
+  }[notification.type];
   await Notification.create(
     [{ user: notification.patientId, type: notification.type, message, appointment: notification.appointmentId }],
     { session },

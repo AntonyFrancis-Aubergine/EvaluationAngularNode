@@ -2,8 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import type { RescheduleBody } from 'clinicslot-shared';
-import type { Appointment, AppNotification, DayAvailability, Doctor, NewAppointment, User } from './models';
+import type { RescheduleBody, WaitlistBody } from 'clinicslot-shared';
+import type { Appointment, AppNotification, DayAvailability, Doctor, NewAppointment, User, WaitlistEntry } from './models';
 
 // Every call to the API, as a Promise: a request is one answer, so it needs no stream.
 @Injectable({ providedIn: 'root' })
@@ -55,5 +55,17 @@ export class ApiService {
 
   markAllNotificationsRead(): Promise<{ updated: number }> {
     return firstValueFrom(this.http.post<{ updated: number }>(`${this.base}/notifications/read-all`, {}));
+  }
+
+  joinWaitlist(body: WaitlistBody): Promise<WaitlistEntry> {
+    return firstValueFrom(this.http.post<WaitlistEntry>(`${this.base}/waitlist`, body));
+  }
+
+  waitlist(): Promise<WaitlistEntry[]> {
+    return firstValueFrom(this.http.get<WaitlistEntry[]>(`${this.base}/waitlist`));
+  }
+
+  leaveWaitlist(id: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${this.base}/waitlist/${id}`));
   }
 }

@@ -11,6 +11,7 @@ import type { BookBody, ReasonBody, RescheduleBody } from 'clinicslot-shared';
 import { PATIENT_WINDOW_DAYS } from 'clinicslot-shared';
 import { toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 import { notifyPatient } from './notifications.ts';
+import { promoteWaitlist } from './promotion.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
 
@@ -103,63 +104,77 @@ interface Booking {
   notify?: boolean;
 }
 
-// The one guarded write every booking and every reschedule goes through, so rules 5 and 8 hold for simultaneous requests (D-022).
+// The one guarded write every booking, every reschedule and every waitlist promotion goes through, so rules 5 and 8 hold for
+// simultaneous requests (D-022). It runs in the transaction it is given, so a cancel or a move can promote the waitlist in
+// the same transaction (D-032).
 // - Writing the patient's own record first makes two bookings for the same patient conflict, so one is retried
 //   and its count below sees the other's appointment. Without it both would count 2 and both would insert.
 // - The unique index on (doctor, start) turns a second booking of the same slot into a duplicate-key error.
+async function writeBooking(booking: Booking, session: ClientSession) {
+  await User.updateOne({ _id: booking.patientId }, { $currentDate: { updatedAt: true } }, { session });
+
+  // Writing the doctor's record too queues up every booking for this doctor, so the overlap check below is reliable
+  // for any start times, not only the same one. The unique index stays as the backstop (gap closed in D-022).
+  await Doctor.updateOne({ _id: booking.doctorId }, { $currentDate: { updatedAt: true } }, { session });
+
+  // Upcoming means booked and not started yet: cancelled and past appointments do not count (rule 5).
+  // A move adds no appointment, so a patient who holds 3 can still move one.
+  const held = booking.moving
+    ? 0
+    : await Appointment.countDocuments({
+        patient: booking.patientId,
+        status: 'booked',
+        startsAt: { $gt: new Date() },
+      }).session(session);
+  if (held >= MAX_UPCOMING_PER_PATIENT) {
+    throw new HttpError(
+      400,
+      'LIMIT_REACHED',
+      `A patient can hold at most ${MAX_UPCOMING_PER_PATIENT} upcoming appointments.`,
+    );
+  }
+
+  // Strict overlap: an appointment that ends when another starts does not clash (rule 4)
+  const clash = await Appointment.findOne({
+    doctor: booking.doctorId,
+    status: 'booked',
+    startsAt: { $lt: booking.endsAt },
+    endsAt: { $gt: booking.startsAt },
+    ...(booking.moving && { _id: { $ne: booking.moving } }), // its own old time is not a clash
+  })
+    .select('patient')
+    .session(session);
+  if (clash) {
+    // Booking a slot you already hold is still a 409 SLOT_TAKEN, but says whose it is
+    throw new HttpError(
+      409,
+      'SLOT_TAKEN',
+      clash.patient.equals(booking.patientId) ? 'You already have an appointment at this time.' : 'That slot has just been taken.',
+    );
+  }
+
+  if (booking.moving) return moveAppointment(booking.moving, booking, session);
+
+  const [created] = await Appointment.create(
+    [
+      {
+        doctor: booking.doctorId,
+        patient: booking.patientId,
+        createdBy: booking.createdBy,
+        startsAt: booking.startsAt,
+        endsAt: booking.endsAt,
+        reason: booking.reason,
+      },
+    ],
+    { session },
+  );
+  return created;
+}
+
+// A booking or a reschedule in its own transaction
 async function bookSlot(booking: Booking) {
   try {
-    return await mongoose.connection.transaction(async (session) => {
-      await User.updateOne({ _id: booking.patientId }, { $currentDate: { updatedAt: true } }, { session });
-
-      // Writing the doctor's record too queues up every booking for this doctor, so the overlap check below is reliable
-      // for any start times, not only the same one. The unique index stays as the backstop (gap closed in D-022).
-      await Doctor.updateOne({ _id: booking.doctorId }, { $currentDate: { updatedAt: true } }, { session });
-
-      // Upcoming means booked and not started yet: cancelled and past appointments do not count (rule 5).
-      // A move adds no appointment, so a patient who holds 3 can still move one.
-      const held = booking.moving
-        ? 0
-        : await Appointment.countDocuments({
-            patient: booking.patientId,
-            status: 'booked',
-            startsAt: { $gt: new Date() },
-          }).session(session);
-      if (held >= MAX_UPCOMING_PER_PATIENT) {
-        throw new HttpError(
-          400,
-          'LIMIT_REACHED',
-          `A patient can hold at most ${MAX_UPCOMING_PER_PATIENT} upcoming appointments.`,
-        );
-      }
-
-      // Strict overlap: an appointment that ends when another starts does not clash (rule 4)
-      const clash = await Appointment.exists({
-        doctor: booking.doctorId,
-        status: 'booked',
-        startsAt: { $lt: booking.endsAt },
-        endsAt: { $gt: booking.startsAt },
-        ...(booking.moving && { _id: { $ne: booking.moving } }), // its own old time is not a clash
-      }).session(session);
-      if (clash) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
-
-      if (booking.moving) return moveAppointment(booking.moving, booking, session);
-
-      const [created] = await Appointment.create(
-        [
-          {
-            doctor: booking.doctorId,
-            patient: booking.patientId,
-            createdBy: booking.createdBy,
-            startsAt: booking.startsAt,
-            endsAt: booking.endsAt,
-            reason: booking.reason,
-          },
-        ],
-        { session },
-      );
-      return created;
-    });
+    return await mongoose.connection.transaction((session) => writeBooking(booking, session));
   } catch (err) {
     if (isDuplicateKeyError(err)) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
     throw err;
@@ -188,6 +203,14 @@ async function moveAppointment(id: Types.ObjectId, to: Booking, session: ClientS
       appointmentId: before._id,
       startsAt: to.startsAt,
     });
+  }
+  // The old time is free now: offer it to the waitlist (not when the time did not change)
+  if (before.startsAt.getTime() !== to.startsAt.getTime()) {
+    await promoteWaitlist(
+      session,
+      { doctorId: before.doctor, startsAt: before.startsAt, endsAt: before.endsAt, freedBy: before.patient },
+      writeBooking,
+    );
   }
   return Appointment.findById(id).session(session);
 }
@@ -287,17 +310,24 @@ async function cancelAppointment(actor: Actor, id: string, body: ReasonBody) {
     id,
     { status: 'cancelled', cancelReason, cancelledBy: actor._id, cancelledAt: new Date() },
     'cancelled',
-    // When staff cancel, the patient is told. A patient cancelling their own appointment needs no notice.
-    isStaff(actor)
-      ? (cancelled, session) =>
-          notifyPatient(session, {
-            type: 'appointment_cancelled',
-            patientId: cancelled.patient,
-            doctorId: cancelled.doctor,
-            appointmentId: cancelled._id,
-            startsAt: cancelled.startsAt,
-          })
-      : undefined,
+    // When staff cancel, the patient is told (a patient cancelling their own appointment needs no notice). Either way the
+    // freed slot is offered to the waitlist, in the same transaction.
+    async (cancelled, session) => {
+      if (isStaff(actor)) {
+        await notifyPatient(session, {
+          type: 'appointment_cancelled',
+          patientId: cancelled.patient,
+          doctorId: cancelled.doctor,
+          appointmentId: cancelled._id,
+          startsAt: cancelled.startsAt,
+        });
+      }
+      await promoteWaitlist(
+        session,
+        { doctorId: cancelled.doctor, startsAt: cancelled.startsAt, endsAt: cancelled.endsAt, freedBy: cancelled.patient },
+        writeBooking,
+      );
+    },
   );
 }
 

@@ -44,6 +44,13 @@
       (pick)="onPickSlot($event)"
     />
 
+    @if (store.canJoinWaitlist()) {
+      <div class="mb-4">
+        <p class="text-sm text-muted">Every time on this day is taken. Join the waitlist and you are booked in automatically if one frees up.</p>
+        <button type="button" class="btn-secondary" [disabled]="store.joining()" (click)="onJoinWaitlist()">Join waitlist</button>
+      </div>
+    }
+
     <div class="mb-4">
       <label for="reason">Reason for visit (optional)</label>
       <textarea id="reason" class="field-input" rows="2" maxlength="500" [formControl]="form.controls.reason"></textarea>

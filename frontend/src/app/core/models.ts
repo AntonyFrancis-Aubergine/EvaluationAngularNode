@@ -45,6 +45,13 @@ export interface Appointment {
 // A booking request is the API's contract (clinicslot-shared)
 export type NewAppointment = BookBody;
 
+export interface WaitlistEntry {
+  _id: string;
+  doctor: Pick<Doctor, '_id' | 'name' | 'specialty'>;
+  date: string; // the clinic day, YYYY-MM-DD
+  createdAt: string;
+}
+
 // Not called `Notification`: the browser already has a global of that name
 export interface AppNotification {
   _id: string;

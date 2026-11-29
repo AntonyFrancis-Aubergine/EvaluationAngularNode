@@ -216,6 +216,17 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Evidence:** the brief says patients are notified "when staff cancel or reschedule their appointment" and fixes the three types and the fields; the rest is not stated.
 **Revisit when:** reviewers expect staff to get notices too, a patient can change their time zone in the app, or the list grows large (pagination).
 
+### D-032 A freed slot is promoted inside the transaction that frees it (2026-11-29)
+**Options:** promote inside the cancel or reschedule transaction · promote right after it, in a second transaction · a background job or outbox that retries
+**Chose:** inside the same transaction, through the same guarded write as every booking (`writeBooking`, which `bookSlot` and the reschedule use too). The freed slot, the new appointment, the removed entry and the notification commit together, and nobody can book the slot in between. If any of it fails, the cancel or move does not happen either. A candidate at the limit of 3 is skipped and keeps their place.
+**Rejected:** a second transaction, because another patient could book the slot first, and a failure after the commit would leave the slot free with nobody promoted and nothing recording it (invariant 10); a job or outbox, because it needs a worker and more moving parts than the deadline allows.
+**Revisit when:** promotions become slow or frequent enough that doing them inside the cancel hurts, or booking moves to a channel with a retry.
+
+### A-010 How the waitlist chooses, joins and promotes (2026-11-29)
+**Assumption:** an entry is one patient, doctor and clinic day (one per combination: a second is 409 `ALREADY_ON_WAITLIST`), made at any time from today to 30 days ahead, by patients only. A freed slot goes to the oldest entry for its doctor and day, skipping the patient who freed it and any patient who already holds 3 upcoming appointments (their entry stays). Nothing is checked against the patient's other appointments, so someone can be promoted into a second slot on the same day. The entry is used up by a promotion, so two slots freed for one entry give it only the first. The promoted appointment is created by the patient, with no reason, and a `waitlist_promoted` notification. The API accepts a join on a day that still has free times; "no free times" is the screen's rule for offering the button. The waitlist lists only today and later.
+**Evidence:** the brief says "the earliest waitlist entry for that doctor and date whose patient can still take it without breaking any rule above" and "joining the same doctor and date twice is an error"; the rest is not stated.
+**Revisit when:** reviewers expect an entry per slot, an overlap check across doctors, or a refusal to join a day with free times.
+
 ## With more time
 To be filled in at the end of the work.
 

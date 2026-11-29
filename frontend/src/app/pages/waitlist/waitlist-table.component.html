@@ -1,0 +1,28 @@
+<table class="w-full border-collapse border border-line bg-surface">
+  <thead>
+    <tr class="text-sm text-muted">
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Day</th>
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Doctor</th>
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold"><span class="sr-only">Actions</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of rows(); track row.entry._id) {
+      <tr>
+        <td class="border-b border-line px-3 py-2.5 align-top">{{ row.day }}</td>
+        <td class="border-b border-line px-3 py-2.5 align-top">
+          {{ row.entry.doctor.name }}<br /><small>{{ row.entry.doctor.specialty }}</small>
+        </td>
+        <td class="border-b border-line px-3 py-2.5 align-top">
+          <button type="button" class="btn-secondary" [disabled]="removingId() === row.entry._id" (click)="remove.emit(row.entry._id)">
+            Remove
+          </button>
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="3" class="px-3 py-2.5 text-sm text-muted">You are not on any waitlist.</td>
+      </tr>
+    }
+  </tbody>
+</table>
