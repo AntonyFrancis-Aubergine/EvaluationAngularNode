@@ -240,7 +240,9 @@ async function rescheduleAppointment(actor: Actor, id: string, body: RescheduleB
   return bookSlot({
     doctorId: appointment.doctor,
     patientId: appointment.patient,
-    createdBy: appointment.createdBy,
+    // A move does not change who created the appointment, so this is not written. It says who is asking, which decides
+    // whether a clash with the patient's own other slot reads "You already have…" or "That patient already has…".
+    createdBy: actor._id,
     startsAt,
     endsAt,
     reason: appointment.reason,
