@@ -8,6 +8,7 @@ import {
   loginBody,
   profileBody,
   reasonBody,
+  rescheduleBody,
   searchQuery,
 } from 'clinicslot-shared';
 
@@ -49,6 +50,25 @@ describe('shared contracts', () => {
     test('refuses a body that is not an object', () => {
       expect(check(bookBody, null).error).toBeTruthy();
       expect(check(bookBody, 'text').error).toBeTruthy();
+    });
+  });
+
+  describe('rescheduleBody', () => {
+    test('takes a date and a time, and drops everything else', () => {
+      expect(check(rescheduleBody, { date: '2026-12-01', time: '10:30', doctorId: id, status: 'cancelled' }).data).toEqual({
+        date: '2026-12-01',
+        time: '10:30',
+      });
+    });
+
+    test.each([
+      ['a missing date', { time: '10:30' }, 'date'],
+      ['a missing time', { date: '2026-12-01' }, 'time'],
+      ['a date that does not exist', { date: '2027-02-30', time: '10:30' }, 'date'],
+      ['a time with the wrong shape', { date: '2026-12-01', time: '9:30' }, 'time'],
+      ['a date that is an object', { date: { $gt: '' }, time: '10:30' }, 'date'],
+    ])('refuses %s with a message that names the field', (_label, input, field) => {
+      expect(check(rescheduleBody, input).error).toContain(field);
     });
   });
 

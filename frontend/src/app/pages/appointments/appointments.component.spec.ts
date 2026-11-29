@@ -169,6 +169,137 @@ describe('AppointmentsComponent', () => {
     });
   });
 
+  // B1: the "Reschedule…" action picks a new free time and moves the appointment, which keeps its id.
+  describe('rescheduling', () => {
+    const listUrl = `${environment.apiUrl}/appointments`;
+    const availabilityUrl = `${environment.apiUrl}/doctors/d1/availability`;
+    const slots = [
+      { time: '10:00', startsAt: '2030-01-02T04:30:00.000Z', available: true },
+      { time: '10:30', startsAt: '2030-01-02T05:00:00.000Z', available: true },
+    ];
+    const moved = { ...booked, startsAt: '2030-01-02T05:00:00.000Z', endsAt: '2030-01-02T05:30:00.000Z' };
+
+    // Opens the list with one appointment, then the reschedule panel and a chosen date; answers the free-times request.
+    async function openPanel(fixture: ReturnType<typeof TestBed.createComponent<AppointmentsComponent>>, appointment = booked) {
+      const http = TestBed.inject(HttpTestingController);
+      const page: HTMLElement = fixture.nativeElement;
+      await settle(fixture);
+      http.expectOne(listUrl).flush([appointment]);
+      await settle(fixture);
+      buttonWith(page, 'Reschedule…')!.click();
+      await settle(fixture);
+      const date = page.querySelector<HTMLInputElement>('input[aria-label="New date"]')!;
+      date.value = '2030-01-02';
+      date.dispatchEvent(new Event('input'));
+      date.dispatchEvent(new Event('change'));
+      await settle(fixture);
+      http.expectOne((r) => r.url === availabilityUrl && r.params.get('date') === '2030-01-02').flush([{ date: '2030-01-02', slots }]);
+      await settle(fixture);
+      return { http, page };
+    }
+
+    it('sends the chosen date and time, then shows the new time on the same appointment', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { http, page } = await openPanel(fixture);
+      expect(page.textContent).toContain('Tue 1 Jan, 11:00');
+
+      buttonWith(page, '10:30')!.click();
+      await settle(fixture);
+      buttonWith(page, 'Move appointment')!.click();
+
+      const move = http.expectOne(`${listUrl}/a1/reschedule`);
+      expect(move.request.method).toBe('POST');
+      expect(move.request.body).toEqual({ date: '2030-01-02', time: '10:30' });
+      move.flush(moved);
+      await settle(fixture);
+
+      expect(page.textContent).toContain('Wed 2 Jan, 10:30');
+      expect(page.textContent).not.toContain('Tue 1 Jan, 11:00');
+      expect(page.querySelectorAll('tbody tr').length).toBe(1);
+      expect(page.querySelector('input[aria-label="New date"]')).toBeNull(); // the panel closed
+      expect(buttonWith(page, 'Reschedule…')).toBeDefined();
+    });
+
+    it('does not move anything until a time is chosen', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { http, page } = await openPanel(fixture);
+
+      buttonWith(page, 'Move appointment')?.click();
+      await settle(fixture);
+
+      http.expectNone(`${listUrl}/a1/reschedule`);
+    });
+
+    it('says the slot has just been taken, keeps the appointment where it was, and keeps the picker open', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { http, page } = await openPanel(fixture);
+      buttonWith(page, '10:30')!.click();
+      await settle(fixture);
+      buttonWith(page, 'Move appointment')!.click();
+
+      http
+        .expectOne(`${listUrl}/a1/reschedule`)
+        .flush({ error: { code: 'SLOT_TAKEN', message: 'That slot has just been taken.' } }, { status: 409, statusText: 'Conflict' });
+      await settle(fixture);
+
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain('That slot has just been taken.');
+      expect(page.textContent).toContain('Tue 1 Jan, 11:00');
+      expect(page.textContent).not.toContain('Wed 2 Jan');
+      expect(page.querySelector('input[aria-label="New date"]')).not.toBeNull();
+      // the free times are asked for again, so the taken one shows as taken
+      http
+        .expectOne((r) => r.url === availabilityUrl)
+        .flush([{ date: '2030-01-02', slots: [slots[0], { ...slots[1], available: false }] }]);
+      await settle(fixture);
+      expect(buttonWith(page, '10:30')!.disabled).toBe(true);
+    });
+
+    it('sends the move once, however many times the button is clicked', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { http, page } = await openPanel(fixture);
+      buttonWith(page, '10:00')!.click();
+      await settle(fixture);
+
+      const move = buttonWith(page, 'Move appointment')!;
+      move.click();
+      move.click();
+
+      http.expectOne(`${listUrl}/a1/reschedule`); // throws if there are two
+    });
+
+    it('asks the free times of the appointment\u2019s own doctor', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { page } = await openPanel(fixture);
+
+      expect(buttonWith(page, '10:00')).toBeDefined();
+      expect(buttonWith(page, '10:30')).toBeDefined();
+    });
+
+    it('does not offer Reschedule on a cancelled appointment or on one that has already started', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      await settle(fixture);
+      http.expectOne(listUrl).flush([
+        { ...booked, _id: 'a2', status: 'cancelled' },
+        { ...booked, _id: 'a3', startsAt: '2020-01-01T05:30:00.000Z', endsAt: '2020-01-01T06:00:00.000Z' },
+      ]);
+      await settle(fixture);
+
+      expect(buttonWith(fixture.nativeElement, 'Reschedule…')).toBeUndefined();
+    });
+
+    it('can be closed without moving anything', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { http, page } = await openPanel(fixture);
+
+      buttonWith(page, 'Keep it')!.click();
+      await settle(fixture);
+
+      expect(page.querySelector('input[aria-label="New date"]')).toBeNull();
+      http.expectNone(`${listUrl}/a1/reschedule`);
+    });
+  });
+
   // Skill rule: a temporary failure (no connection, 5xx) offers Retry; a permanent one (4xx) says what is wrong and offers nothing to retry.
   describe('retry', () => {
     const listUrl = `${environment.apiUrl}/appointments`;

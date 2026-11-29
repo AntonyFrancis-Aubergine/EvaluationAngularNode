@@ -13,5 +13,9 @@ export const bookBody = z.object({
 // POST /api/appointments/:id/cancel and PATCH /api/appointments/:id
 export const reasonBody = z.object({ reason: z.nullish(reasonText) });
 
+// POST /api/appointments/:id/reschedule. Only the new time: the doctor, the patient and the reason stay as they are.
+export const rescheduleBody = z.object({ date: dateText, time: timeText });
+
 export type BookBody = z.infer<typeof bookBody>;
 export type ReasonBody = z.infer<typeof reasonBody>;
+export type RescheduleBody = z.infer<typeof rescheduleBody>;
