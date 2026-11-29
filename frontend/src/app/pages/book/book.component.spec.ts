@@ -103,6 +103,37 @@ describe('BookComponent', () => {
       expect(buttonWith(page, 'Join waitlist')).toBeDefined();
     });
 
+    it('offers nothing when every time of the day has already passed', async () => {
+      const passed = { time: '10:00', startsAt: '2020-01-01T04:30:00.000Z', available: false };
+      const { page } = await openDoctor([passed, { ...passed, time: '10:30', startsAt: '2020-01-01T05:00:00.000Z' }]);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeUndefined();
+      expect(page.textContent).not.toContain('Every time on this day is taken');
+    });
+
+    it('offers it when the times that are left are all taken, even though earlier ones have passed', async () => {
+      const passed = { time: '09:00', startsAt: '2020-01-01T03:30:00.000Z', available: false };
+      const { page } = await openDoctor([passed, taken]);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeDefined();
+    });
+
+    it('offers nothing for a day more than 30 days ahead, which a patient cannot book or join', async () => {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+      const day = new Date(`${today}T00:00:00Z`);
+      day.setUTCDate(day.getUTCDate() + 31);
+      const { fixture, http, page } = await openDoctor([free]);
+
+      const date = page.querySelector<HTMLInputElement>('#date')!;
+      date.value = day.toISOString().slice(0, 10);
+      date.dispatchEvent(new Event('input'));
+      await settle(fixture);
+      http.expectOne((r) => r.url === availabilityUrl).flush([{ date: date.value, slots: [taken] }]);
+      await settle(fixture);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeUndefined();
+    });
+
     it('offers nothing when a time is free', async () => {
       const { page } = await openDoctor([taken, free]);
 

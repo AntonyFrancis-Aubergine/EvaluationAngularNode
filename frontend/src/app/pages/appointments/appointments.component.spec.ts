@@ -284,6 +284,17 @@ describe('AppointmentsComponent', () => {
       http.expectNone(`${listUrl}/a1/reschedule`);
     });
 
+    it('keeps the Move button disabled until a time is chosen', async () => {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const { page } = await openPanel(fixture);
+      expect(buttonWith(page, 'Move appointment')!.disabled).toBe(true);
+
+      buttonWith(page, '10:30')!.click();
+      await settle(fixture);
+
+      expect(buttonWith(page, 'Move appointment')!.disabled).toBe(false);
+    });
+
     it('says the slot has just been taken, keeps the appointment where it was, and keeps the picker open', async () => {
       const fixture = TestBed.createComponent(AppointmentsComponent);
       const { http, page } = await openPanel(fixture);

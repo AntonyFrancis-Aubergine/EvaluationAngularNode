@@ -120,12 +120,58 @@ describe('joining the waitlist (B2)', () => {
     expect(res.body.error.code).toBe('VALIDATION');
   });
 
-  test('a day that has passed is a 400 IN_PAST, today is allowed', async () => {
+  test('a day that has passed is a 400 IN_PAST', async () => {
     const past = await join(ashaToken, -1);
 
     expect(past.status).toBe(400);
     expect(past.body.error.code).toBe('IN_PAST');
-    expect((await join(ashaToken, 0)).status).toBe(201);
+  });
+
+  // Today is joinable only while the doctor still has a time left to start: a slot that has started can never be freed.
+  // The clock is fixed (only Date, in clinic time) so these tests do not depend on when they run. The login comes after
+  // the clock is set, because a token signed at the real time would be expired or not yet valid at the fixed time.
+  describe('today', () => {
+    afterEach(() => vi.useRealTimers());
+    const clinicNow = async (time) => {
+      const day = inDays(0); // read before the clock is fixed
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(`${day}T${time}+05:30`));
+      return { asha: await tokenFor(people.asha), rohan: await tokenFor(people.rohan) };
+    };
+
+    test('is allowed while the doctor has a time left (09:00 to 17:00, it is 12:00)', async () => {
+      const { asha } = await clinicNow('12:00:00');
+
+      expect((await join(asha, 0)).status).toBe(201);
+    });
+
+    test('is allowed until the last slot starts (16:30) and refused from then on', async () => {
+      const before = await clinicNow('16:29:59');
+      expect((await join(before.asha, 0)).status).toBe(201);
+
+      const { rohan } = await clinicNow('16:30:00');
+      const res = await join(rohan, 0);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('IN_PAST');
+      expect(res.body.error.message).toBe('That day is over for this doctor.');
+    });
+
+    test('after the doctor has finished it is a 400 IN_PAST, and nothing is stored', async () => {
+      const { asha } = await clinicNow('17:30:00');
+
+      const res = await join(asha, 0);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('IN_PAST');
+      expect((await entries(asha)).body).toEqual([]);
+    });
+
+    test('a later day is still open when today is over', async () => {
+      const { asha } = await clinicNow('17:30:00');
+
+      expect((await join(asha, 1)).status).toBe(201);
+    });
   });
 
   test('more than 30 days ahead is a 400 TOO_FAR_AHEAD, exactly 30 is allowed', async () => {
@@ -133,6 +179,7 @@ describe('joining the waitlist (B2)', () => {
 
     expect(far.status).toBe(400);
     expect(far.body.error.code).toBe('TOO_FAR_AHEAD');
+    expect((await join(ashaToken, 45)).body.error.code).toBe('TOO_FAR_AHEAD');
     expect((await join(ashaToken, 30)).status).toBe(201);
   });
 
@@ -212,19 +259,24 @@ describe('seeing and leaving the waitlist (B2)', () => {
       const entry = (await join(ashaToken, 3)).body;
       await leave(ashaToken, entry._id);
 
-      expect((await leave(ashaToken, entry._id)).status).toBe(404);
+      const res = await leave(ashaToken, entry._id);
+
+      expect(res.status).toBe(404);
+      // the service's own answer: a missing route would give "Route not found." and must not satisfy this test
+      expect(res.body.error.message).toBe('Waitlist entry not found.');
     });
 
     test.each([
-      ['another patient’s entry', (entry) => entry._id],
-      ['an id that is not an entry', () => '64b64b64b64b64b64b64b64b'],
-      ['text that is not an id', () => 'not-an-id'],
-    ])('%s is a 404, and nothing is removed', async (_name, pick) => {
+      ['another patient’s entry', (entry) => entry._id, 'Waitlist entry not found.'],
+      ['an id that is not an entry', () => '64b64b64b64b64b64b64b64b', 'Waitlist entry not found.'],
+      ['text that is not an id', () => 'not-an-id', 'Not found.'], // the cast error handler's answer
+    ])('%s is a 404, and nothing is removed', async (_name, pick, message) => {
       const entry = (await join(ashaToken, 3)).body;
 
       const res = await leave(rohanToken, pick(entry));
 
       expect(res.status).toBe(404);
+      expect(res.body.error.message).toBe(message);
       expect((await entries(ashaToken)).body).toHaveLength(1);
     });
 
@@ -466,5 +518,19 @@ describe('booking a slot you already hold', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.message).toBe('That slot has just been taken.');
+  });
+
+  // The receptionist reads the answer, so it must not say "You".
+  test('when staff book it for the patient, the message speaks about the patient', async () => {
+    await book(ashaToken, 3, '10:00');
+
+    const res = await request(app)
+      .post('/api/appointments')
+      .set(auth(deskToken))
+      .send({ doctorId: doctorId(), patientId: people.asha.id, date: inDays(3), time: '10:00' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('SLOT_TAKEN');
+    expect(res.body.error.message).toBe('That patient already has an appointment at this time.');
   });
 });

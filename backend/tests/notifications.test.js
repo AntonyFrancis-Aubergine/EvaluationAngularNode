@@ -247,19 +247,24 @@ describe('reading notifications (B3)', () => {
       expect(await unread(ashaToken)).toBe(2);
     });
 
+    // The messages are the service's own answers: a missing route would give "Route not found." and must not satisfy these
     test.each([
-      ['another patient’s notification', (n) => n._id],
-      ['an id that is not a notification', () => '64b64b64b64b64b64b64b64b'],
-      ['text that is not an id', () => 'not-an-id'],
-    ])('%s is a 404, and nothing is marked', async (_name, pick) => {
+      ['another patient’s notification', (n) => n._id, 'Notification not found.'],
+      ['an id that is not a notification', () => '64b64b64b64b64b64b64b64b', 'Notification not found.'],
+      ['text that is not an id', () => 'not-an-id', 'Not found.'], // the cast error handler's answer
+    ])('%s is a 404, and nothing is marked', async (_name, pick, message) => {
       const res = await markRead(rohanToken, pick(ashaNotes[0]));
 
       expect(res.status).toBe(404);
+      expect(res.body.error.message).toBe(message);
       expect(await unread(ashaToken)).toBe(3);
     });
 
     test('staff cannot mark a patient’s notification either', async () => {
-      expect((await markRead(deskToken, ashaNotes[0]._id)).status).toBe(404);
+      const res = await markRead(deskToken, ashaNotes[0]._id);
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.message).toBe('Notification not found.');
       expect(await unread(ashaToken)).toBe(3);
     });
   });

@@ -187,11 +187,19 @@ describe('rescheduling (B1)', () => {
       const res = await reschedule(rohanToken, created._id, to(3, '10:00'));
 
       expect(res.status).toBe(404);
+      // the service's own answer: a missing route would give "Route not found." and must not satisfy this test
+      expect(res.body.error.message).toBe('Appointment not found.');
       expect(await timesOf(created._id)).toEqual(before);
     });
 
-    test.each(['not-an-id', '64b64b64b64b64b64b64b64b'])('an id that is not an appointment (%s) is a 404', async (id) => {
-      expect((await reschedule(ashaToken, id, to(3, '10:00'))).status).toBe(404);
+    test.each([
+      ['not-an-id', 'Not found.'], // the cast error handler's answer
+      ['64b64b64b64b64b64b64b64b', 'Appointment not found.'],
+    ])('an id that is not an appointment (%s) is a 404', async (id, message) => {
+      const res = await reschedule(ashaToken, id, to(3, '10:00'));
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.message).toBe(message);
     });
 
     test('without a token it is a 401', async () => {
