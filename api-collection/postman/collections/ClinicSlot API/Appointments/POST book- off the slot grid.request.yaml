@@ -1,0 +1,26 @@
+$kind: http-request
+name: "POST book: off the slot grid"
+description: ""
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day3}}",
+      "time": "10:15"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is OFF_GRID', () => pm.expect(pm.response.json().error.code).to.eql('OFF_GRID'));
+    language: text/javascript
+order: 5000

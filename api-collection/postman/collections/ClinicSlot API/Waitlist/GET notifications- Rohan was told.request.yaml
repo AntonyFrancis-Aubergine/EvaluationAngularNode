@@ -1,0 +1,22 @@
+$kind: http-request
+name: "GET notifications: Rohan was told"
+description: ""
+url: "{{baseUrl}}/api/notifications"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("has one waitlist_promoted that names the doctor", () => {
+        const list = pm.response.json();
+        pm.expect(list).to.have.length(1);
+        pm.expect(list[0].type).to.eql('waitlist_promoted');
+        pm.expect(list[0].message).to.include('Dr. Kavita Rao');
+        pm.expect(list[0].message).to.include('waitlist');
+      });
+    language: text/javascript
+order: 19000

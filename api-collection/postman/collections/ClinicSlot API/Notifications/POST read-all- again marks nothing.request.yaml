@@ -1,0 +1,18 @@
+$kind: http-request
+name: "POST read-all: again marks nothing"
+description: ""
+url: "{{baseUrl}}/api/notifications/read-all"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is zero", () => {
+        pm.expect(pm.response.json()).to.eql({ updated: 0 });
+      });
+    language: text/javascript
+order: 16000

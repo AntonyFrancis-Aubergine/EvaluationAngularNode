@@ -1,0 +1,20 @@
+$kind: http-request
+name: "GET notifications: a patient's own cancel told nobody"
+description: "Asha cancelled apptA herself: only the staff cancel of apptC (the waitlist one) is new."
+url: "{{baseUrl}}/api/notifications"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("has one new notification: the clinic's cancel", () => {
+        const list = pm.response.json();
+        pm.expect(list.filter((n) => !n.read)).to.have.length(1);
+        pm.expect(list.filter((n) => !n.read)[0].type).to.eql('appointment_cancelled');
+      });
+    language: text/javascript
+order: 9000

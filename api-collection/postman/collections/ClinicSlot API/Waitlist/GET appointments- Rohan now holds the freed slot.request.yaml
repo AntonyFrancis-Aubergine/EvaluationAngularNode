@@ -1,0 +1,23 @@
+$kind: http-request
+name: "GET appointments: Rohan now holds the freed slot"
+description: ""
+url: "{{baseUrl}}/api/appointments"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("has a booking at 10:00 on that day, made by Rohan", () => {
+        const list = pm.response.json();
+        const promoted = list.find((a) => a.startsAt === pm.collectionVariables.get('day4') + 'T04:30:00.000Z' && a.status === 'booked');
+        pm.expect(promoted).to.exist;
+        pm.expect(promoted.patient._id).to.eql(pm.collectionVariables.get('rohanId'));
+        pm.expect(promoted.createdBy).to.eql(pm.collectionVariables.get('rohanId'));
+        pm.expect(promoted.reason).to.eql('');
+      });
+    language: text/javascript
+order: 17000

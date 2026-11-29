@@ -1,0 +1,3 @@
+$kind: collection
+description: "Move an appointment: same id, every rule applies to the new time, and a failed move changes nothing."
+order: 6000

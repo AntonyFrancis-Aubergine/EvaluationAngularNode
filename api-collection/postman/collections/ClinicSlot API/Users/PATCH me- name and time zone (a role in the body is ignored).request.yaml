@@ -1,0 +1,33 @@
+$kind: http-request
+name: "PATCH me: name and time zone (a role in the body is ignored)"
+description: Only name, email and timezone can change; anything else in the body is dropped. The values sent are the ones Asha already has, so a re-run changes nothing.
+url: "{{baseUrl}}/api/users/me"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Asha Mehta",
+      "timezone": "Asia/Kolkata",
+      "role": "admin"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is still a patient", () => {
+        const body = pm.response.json();
+        pm.expect(body.role).to.eql('patient');
+        pm.expect(body.name).to.eql('Asha Mehta');
+      });
+      pm.test("no passwordHash anywhere in the answer", () => {
+        pm.expect(pm.response.text()).to.not.include('passwordHash');
+      });
+    language: text/javascript
+order: 1000

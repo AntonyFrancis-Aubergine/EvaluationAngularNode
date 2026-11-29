@@ -1,0 +1,18 @@
+$kind: http-request
+name: "GET notifications: another patient sees none of them"
+description: ""
+url: "{{baseUrl}}/api/notifications"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("has none", () => {
+        pm.expect(pm.response.json()).to.eql([]);
+      });
+    language: text/javascript
+order: 3000

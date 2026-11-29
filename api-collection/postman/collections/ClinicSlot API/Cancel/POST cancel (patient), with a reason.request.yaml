@@ -1,0 +1,27 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/appointments/{{apptA}}/cancel"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Feeling better"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is cancelled, with the reason", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql('cancelled');
+        pm.expect(body.cancelReason).to.eql('Feeling better');
+      });
+    language: text/javascript
+order: 2000

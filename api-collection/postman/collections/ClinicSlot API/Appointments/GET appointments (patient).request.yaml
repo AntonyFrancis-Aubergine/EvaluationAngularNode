@@ -1,0 +1,23 @@
+$kind: http-request
+description: A patient sees only their own.
+url: "{{baseUrl}}/api/appointments"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("lists Asha's three, and nobody else's", () => {
+        const list = pm.response.json();
+        pm.expect(list).to.have.length(3);
+        pm.expect(list.every((a) => a.patient._id === pm.collectionVariables.get('ashaId'))).to.eql(true);
+        pm.expect(Object.keys(list[0].patient).sort()).to.eql(['_id', 'email', 'name']);
+      });
+      pm.test("no passwordHash anywhere in the answer", () => {
+        pm.expect(pm.response.text()).to.not.include('passwordHash');
+      });
+    language: text/javascript
+order: 21000

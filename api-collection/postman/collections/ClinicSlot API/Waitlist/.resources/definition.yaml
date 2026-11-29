@@ -1,0 +1,3 @@
+$kind: collection
+description: Rohan waits for the day Asha holds 10:00; when staff cancel that appointment, the earliest entry is booked in.
+order: 8000

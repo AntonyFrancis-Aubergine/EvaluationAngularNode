@@ -1,0 +1,26 @@
+$kind: http-request
+name: "POST book: more than 30 days ahead (patient)"
+description: ""
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day31}}",
+      "time": "10:00"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is TOO_FAR_AHEAD', () => pm.expect(pm.response.json().error.code).to.eql('TOO_FAR_AHEAD'));
+    language: text/javascript
+order: 8000

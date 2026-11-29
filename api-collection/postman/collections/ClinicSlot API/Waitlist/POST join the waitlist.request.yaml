@@ -1,0 +1,30 @@
+$kind: http-request
+description: Patients only. The API accepts any valid day; the app only offers the button for a full day.
+url: "{{baseUrl}}/api/waitlist"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day4}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test("has the documented fields", () => {
+        const body = pm.response.json();
+        pm.expect(Object.keys(body).sort()).to.eql(['_id', 'createdAt', 'date', 'doctor']);
+        pm.expect(body.date).to.eql(pm.collectionVariables.get('day4'));
+        pm.expect(Object.keys(body.doctor).sort()).to.eql(['_id', 'name', 'specialty']);
+        pm.collectionVariables.set('waitId', body._id);
+      });
+    language: text/javascript
+order: 1000

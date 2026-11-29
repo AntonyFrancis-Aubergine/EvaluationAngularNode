@@ -1,0 +1,32 @@
+$kind: http-request
+description: Staff must say which patient.
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day3}}",
+      "time": "11:00",
+      "patientId": "{{rohanId}}",
+      "reason": "Booked at the desk"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test("is Rohan's, created by the desk", () => {
+        const body = pm.response.json();
+        pm.expect(body.patient).to.eql(pm.collectionVariables.get('rohanId'));
+        pm.expect(body.createdBy).to.not.eql(body.patient);
+        pm.collectionVariables.set('apptB', body._id);
+      });
+    language: text/javascript
+order: 14000

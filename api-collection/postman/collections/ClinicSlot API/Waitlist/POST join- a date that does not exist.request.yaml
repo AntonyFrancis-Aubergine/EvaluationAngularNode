@@ -1,0 +1,25 @@
+$kind: http-request
+name: "POST join: a date that does not exist"
+description: ""
+url: "{{baseUrl}}/api/waitlist"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "2027-02-30"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is VALIDATION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION'));
+    language: text/javascript
+order: 6000

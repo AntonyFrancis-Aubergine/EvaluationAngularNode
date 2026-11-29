@@ -1,0 +1,32 @@
+name: ClinicSlot local
+values:
+  - key: baseUrl
+    value: 'http://localhost:4000'
+    enabled: true
+    type: default
+    description: The API (npm run dev in backend/)
+  - key: adminEmail
+    value: admin@clinic.test
+    enabled: true
+    type: default
+    description: Seeded admin
+  - key: deskEmail
+    value: reception@clinic.test
+    enabled: true
+    type: default
+    description: Seeded receptionist
+  - key: ashaEmail
+    value: asha@clinic.test
+    enabled: true
+    type: default
+    description: Seeded patient
+  - key: rohanEmail
+    value: rohan@clinic.test
+    enabled: true
+    type: default
+    description: Seeded patient
+  - key: password
+    value: password123
+    enabled: true
+    type: default
+    description: The password of every seeded account (npm run seed prints it); not a real secret

@@ -125,7 +125,7 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - [x] Booking a slot you already hold says so (409 `SLOT_TAKEN`, same code) → `› "booking a slot you already hold"`
 - [x] The Book page offers "Join waitlist" only for a full day (not for staff), the Waitlist page lists and removes entries, staff are sent away, and the header link is for patients → `book.component.spec.ts › "joining the waitlist"`, `waitlist.component.spec.ts`, `app.component.spec.ts` (failed before)
 **Mutations** (17 backend, 8 frontend; each failed the named tests, then was undone; one backend mutation, promoting on a same-time move, first passed, so its test now also checks that the move succeeds): backend: no promotion on cancel or move, promotion on a same-time move, the patient who freed the slot not skipped, newest first, a patient at the limit blocking the cancel, the entry not used up, `createdBy` wrong, no notification, the own-slot message, staff allowed, the list or delete not scoped, no window, past days listed or joinable, no unique index; frontend: the join offered on any day or to staff or with no times, no double-click guard on join or remove, an optimistic remove, staff allowed on the page, the link for everyone.
-**Real server:** against a throwaway database (dropped): a join gave 201 with the six documented fields of an entry, a second join 409, staff 403, the list only the caller's; a staff cancel gave the oldest entry the slot (booked, with no reason), used up the entry, wrote `waitlist_promoted` for the promoted patient and `appointment_cancelled` for the other; leaving gave 204 and a second delete 404. Not checked on screen yet (the Chrome extension was not connected); initial bundle 302.79 kB (was 298.13).
+**Real server:** against a throwaway database (dropped): a join gave 201 with the six documented fields of an entry, a second join 409, staff 403, the list only the caller's; a staff cancel gave the oldest entry the slot (booked, with no reason), used up the entry, wrote `waitlist_promoted` for the promoted patient and `appointment_cancelled` for the other; leaving gave 204 and a second delete 404. Checked on screen (Claude in Chrome, 2026-11-29, throwaway database, a doctor's whole day filled): the empty Waitlist page; "Join waitlist" shown only on the full day (not on a day with free times); the join opens the Waitlist page with the entry; a second join shows "You are already on the waitlist for this day."; Remove empties the list; after staff cancelled a slot, the patient's list was empty, the slot showed as booked on Appointments, and the bell held the promotion message; staff see no Waitlist link, no bell and no Join button, and `/waitlist` sends them to Appointments. Initial bundle 302.79 kB (was 298.13).
 **Test changes:** `waitlist.test.js › "if nobody on the list can take it…"` booked the same times for two patients, so the second patient's bookings clashed; the test now gives them different times. `› "a move to the time it already has…"` also asserts that the move succeeds and the booking is unchanged. No assertion was weakened.
 **Threat check:**
 - Who may call this? Patients only (403 for staff), each scoped to their own entries; 404 for someone else's.
@@ -134,10 +134,20 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - What could the response leak? The entry's doctor name and specialty; never the patient or other people's entries.
 **Status:** Done
 
+### [M5a] API collection
+**Story:** As a reviewer, I can import one Postman collection and run every endpoint, with its failure cases, against a seeded API.
+**Acceptance** (each names its evidence):
+- [x] All 20 endpoints, with failure cases (401, 403, 404, 400 `VALIDATION`, 409 and the business-rule codes), as 132 requests with 267 assertions → `api-collection/postman/collections/ClinicSlot API/` (Postman v3 YAML, D-033)
+- [x] It lints clean (`postman collection lint`, 132 requests) and passes from the terminal against a throwaway API and database: `postman collection run "api-collection/postman/collections/ClinicSlot API" -e … --env-var baseUrl=http://localhost:4100` → 132 requests, 267 assertions, 0 failed (2026-11-29)
+- [x] It can fail: two assertions were broken on purpose (a 409 expected as 200, an error code changed) and exactly those two failed
+- [x] How to import and run it → `api-collection/README.md` (D-033)
+**Real-run notes:** the first version was Postman v2.1 JSON; the reviewer's Postman refused it in Local Mode, so it was migrated to v3 YAML with `postman collection migrate` (request order and scripts kept; the environment was rewritten by hand) and the run was repeated. A first run found two defects in the collection itself, not in the API: the Postman script sandbox does not format a date with `Intl` the way Node does (the clinic day is now plain UTC+05:30 arithmetic), and a header set in a script is overridden by the request's own auth (the broken-token request now sends the header itself). The run needs a freshly seeded database (it books appointments).
+**Status:** Done
+
 ---
 
 ## Next
-- **M5 — Write-up:** the API collection in `api-collection/` covering every endpoint with failure cases, final `DECISIONS.md` (with what we would do with more time and the AI-use specifics), README check (setup steps, versions and commands).
+- **M5 — Write-up:** final `DECISIONS.md` (with what we would do with more time and the AI-use specifics), README check (setup steps, versions and commands). The API collection is done (below).
 
 ## Backlog
 Open items:
@@ -159,6 +169,9 @@ Open items:
 - Waitlist entries for days that have passed stay in the database (the list hides them) → `backend/src/services/waitlist.ts`.
 - The Waitlist page is loaded when it opens, so an entry that was just promoted stays on screen until the page is reopened → `frontend/src/app/pages/waitlist/`.
 - A patient promoted into a slot is not checked against their other appointments (another doctor, the same time) → A-010.
+- `npm run seed` clears users, doctors and appointments but not the notifications or waitlist entries, so stale ones for users that no longer exist stay behind → `backend/src/seed.ts`.
+- On the Book page the error of a failed join or booking appears below the reason box, a long way from the button that caused it → `frontend/src/app/pages/book/book.component.html`.
+- The API collection needs a freshly seeded database and a running API; nothing runs it automatically (no CI) → `api-collection/README.md`.
 - The items under "Left for later" in the Part A list above.
 
 Fixed (each has its entry in `FINDINGS.md`):

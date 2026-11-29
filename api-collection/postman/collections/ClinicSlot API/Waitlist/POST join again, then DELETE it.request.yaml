@@ -1,0 +1,26 @@
+$kind: http-request
+description: A different day, so it is not a duplicate.
+url: "{{baseUrl}}/api/waitlist"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day7}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test("keeps the id", () => {
+        pm.collectionVariables.set('waitId2', pm.response.json()._id);
+      });
+    language: text/javascript
+order: 20000

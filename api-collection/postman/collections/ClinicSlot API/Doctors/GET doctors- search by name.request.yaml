@@ -1,0 +1,20 @@
+$kind: http-request
+name: "GET doctors: search by name"
+description: ""
+url: "{{baseUrl}}/api/doctors?q=kav"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("finds one", () => {
+        const list = pm.response.json();
+        pm.expect(list).to.have.length(1);
+        pm.expect(list[0].name).to.eql('Dr. Kavita Rao');
+      });
+    language: text/javascript
+order: 2000

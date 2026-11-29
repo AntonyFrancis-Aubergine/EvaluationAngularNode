@@ -1,0 +1,28 @@
+$kind: http-request
+name: "POST book: a third appointment (the limit)"
+description: Asha holds three upcoming appointments now.
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day5}}",
+      "time": "10:00"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test("is booked", () => {
+        pm.collectionVariables.set('apptD', pm.response.json()._id);
+      });
+    language: text/javascript
+order: 18000

@@ -1,0 +1,21 @@
+$kind: http-request
+description: Active doctors. Dr. Kavita Rao (09:00 to 17:00, 30-minute slots) is used for the rest of the run.
+url: "{{baseUrl}}/api/doctors"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("lists the four doctors", () => {
+        const list = pm.response.json();
+        pm.expect(list).to.have.length(4);
+        const kavita = list.find((d) => d.name === 'Dr. Kavita Rao');
+        pm.expect(kavita.slotMinutes).to.eql(30);
+        pm.collectionVariables.set('doctorId', kavita._id);
+      });
+    language: text/javascript
+order: 1000

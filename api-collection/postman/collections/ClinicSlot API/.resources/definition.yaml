@@ -1,0 +1,15 @@
+$kind: collection
+description: "Every endpoint of the ClinicSlot API, with its failure cases. Run it in order (Runner, or `postman collection run`) against a freshly seeded database: `npm run seed` in backend/, then start the API. Tokens, ids and dates are kept as collection variables while it runs. See api-collection/README.md."
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // Dates are worked out on the clinic calendar (Asia/Kolkata), so the collection works on any day.
+      // The clinic is fixed at UTC+05:30 (no daylight saving), so its calendar day is plain arithmetic.
+      const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const plus = (days) => {
+        const d = new Date(today + 'T00:00:00Z');
+        d.setUTCDate(d.getUTCDate() + days);
+        return d.toISOString().slice(0, 10);
+      };
+      [['dayPast', -1], ['day3', 3], ['day4', 4], ['day5', 5], ['day6', 6], ['day7', 7], ['day31', 31]].forEach(([name, days]) => pm.collectionVariables.set(name, plus(days)));
+    language: text/javascript

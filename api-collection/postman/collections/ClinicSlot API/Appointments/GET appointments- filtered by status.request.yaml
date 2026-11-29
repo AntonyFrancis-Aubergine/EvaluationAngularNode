@@ -1,0 +1,18 @@
+$kind: http-request
+name: "GET appointments: filtered by status"
+description: ""
+url: "{{baseUrl}}/api/appointments?status=cancelled"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("none are cancelled yet", () => {
+        pm.expect(pm.response.json()).to.eql([]);
+      });
+    language: text/javascript
+order: 23000

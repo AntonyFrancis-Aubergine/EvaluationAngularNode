@@ -1,0 +1,31 @@
+$kind: http-request
+name: "POST book (patient): a patientId is ignored"
+description: A patient cannot book for someone else. Asha now holds two.
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day4}}",
+      "time": "10:00",
+      "patientId": "{{rohanId}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test("is Asha's, not Rohan's", () => {
+        const body = pm.response.json();
+        pm.expect(body.patient).to.eql(pm.collectionVariables.get('ashaId'));
+        pm.collectionVariables.set('apptC', body._id);
+      });
+    language: text/javascript
+order: 17000

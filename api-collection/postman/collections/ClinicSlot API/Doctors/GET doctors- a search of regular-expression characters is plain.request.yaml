@@ -1,0 +1,18 @@
+$kind: http-request
+name: "GET doctors: a search of regular-expression characters is plain text"
+description: ""
+url: "{{baseUrl}}/api/doctors?q=("
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("finds nobody, and does not crash", () => {
+        pm.expect(pm.response.json()).to.eql([]);
+      });
+    language: text/javascript
+order: 3000

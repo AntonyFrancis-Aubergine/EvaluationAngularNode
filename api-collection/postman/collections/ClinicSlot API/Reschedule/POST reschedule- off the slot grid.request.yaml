@@ -1,0 +1,25 @@
+$kind: http-request
+name: "POST reschedule: off the slot grid"
+description: ""
+url: "{{baseUrl}}/api/appointments/{{apptA}}/reschedule"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "date": "{{day3}}",
+      "time": "12:10"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is OFF_GRID', () => pm.expect(pm.response.json().error.code).to.eql('OFF_GRID'));
+    language: text/javascript
+order: 5000

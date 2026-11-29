@@ -1,0 +1,18 @@
+$kind: http-request
+name: "POST mark one as read: again is fine"
+description: ""
+url: "{{baseUrl}}/api/notifications/{{noteId}}/read"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is still read", () => {
+        pm.expect(pm.response.json().read).to.eql(true);
+      });
+    language: text/javascript
+order: 9000

@@ -1,0 +1,34 @@
+$kind: http-request
+description: The patient comes from the token; the status and createdBy are set by the server.
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day3}}",
+      "time": "10:00",
+      "reason": "Check-up"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 201', () => pm.response.to.have.status(201));
+      pm.test("is Asha's, booked, for 10:00 clinic time", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql('booked');
+        pm.expect(body.patient).to.eql(pm.collectionVariables.get('ashaId'));
+        pm.expect(body.createdBy).to.eql(pm.collectionVariables.get('ashaId'));
+        pm.expect(body.startsAt).to.eql(pm.collectionVariables.get('day3') + 'T04:30:00.000Z');
+        pm.expect(body.reason).to.eql('Check-up');
+        pm.collectionVariables.set('apptA', body._id);
+      });
+    language: text/javascript
+order: 1000

@@ -1,0 +1,30 @@
+$kind: http-request
+name: "POST book (staff): a patientId that is not a patient"
+description: ""
+url: "{{baseUrl}}/api/appointments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "date": "{{day3}}",
+      "time": "11:30",
+      "patientId": "{{deskId}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('deskId', JSON.parse(atob(pm.collectionVariables.get('deskToken').split('.')[1])).sub);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is VALIDATION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION'));
+    language: text/javascript
+order: 16000

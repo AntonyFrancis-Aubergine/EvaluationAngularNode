@@ -1,0 +1,18 @@
+$kind: http-request
+name: "GET availability: beyond 30 days is not free for a patient"
+description: "Rule 6: a patient cannot book more than 30 days ahead, so nothing is offered."
+url: "{{baseUrl}}/api/doctors/{{doctorId}}/availability?date={{day31}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("no slot is available", () => {
+        pm.expect(pm.response.json()[0].slots.some((s) => s.available)).to.eql(false);
+      });
+    language: text/javascript
+order: 8000

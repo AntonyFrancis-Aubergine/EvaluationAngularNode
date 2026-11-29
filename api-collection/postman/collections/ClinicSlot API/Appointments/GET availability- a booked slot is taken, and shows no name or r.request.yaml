@@ -1,0 +1,21 @@
+$kind: http-request
+name: "GET availability: a booked slot is taken, and shows no name or reason"
+description: ""
+url: "{{baseUrl}}/api/doctors/{{doctorId}}/availability?date={{day3}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("10:00 is taken, with only time, startsAt and available", () => {
+        const slot = pm.response.json()[0].slots.find((s) => s.time === '10:00');
+        pm.expect(slot.available).to.eql(false);
+        pm.expect(Object.keys(slot).sort()).to.eql(['available', 'startsAt', 'time']);
+        pm.expect(pm.response.text()).to.not.include('Check-up');
+      });
+    language: text/javascript
+order: 20000

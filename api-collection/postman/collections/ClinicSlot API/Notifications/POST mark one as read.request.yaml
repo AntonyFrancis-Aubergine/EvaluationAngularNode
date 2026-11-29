@@ -1,0 +1,18 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/notifications/{{noteId}}/read"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("comes back read", () => {
+        pm.expect(pm.response.json().read).to.eql(true);
+        pm.expect(pm.response.json()._id).to.eql(pm.collectionVariables.get('noteId'));
+      });
+    language: text/javascript
+order: 8000

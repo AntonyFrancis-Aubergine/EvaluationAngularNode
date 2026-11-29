@@ -1,0 +1,24 @@
+$kind: http-request
+description: "Newest first. Fields: _id, type, message, appointment, read, createdAt."
+url: "{{baseUrl}}/api/notifications"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("has the cancel, then the move, both unread, with only the documented fields", () => {
+        const list = pm.response.json();
+        pm.expect(list).to.have.length(2);
+        pm.expect(list.map((n) => n.type)).to.eql(['appointment_cancelled', 'appointment_rescheduled']);
+        pm.expect(Object.keys(list[0]).sort()).to.eql(['_id', 'appointment', 'createdAt', 'message', 'read', 'type']);
+        pm.expect(list.every((n) => n.read === false)).to.eql(true);
+        pm.expect(list[0].message).to.include('Dr. Kavita Rao');
+        pm.expect(list[0].message).to.not.include('Doctor is ill');
+        pm.collectionVariables.set('noteId', list[0]._id);
+      });
+    language: text/javascript
+order: 2000

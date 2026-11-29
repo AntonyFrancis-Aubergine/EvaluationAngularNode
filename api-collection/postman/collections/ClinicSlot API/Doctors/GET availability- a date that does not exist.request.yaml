@@ -1,0 +1,16 @@
+$kind: http-request
+name: "GET availability: a date that does not exist"
+description: ""
+url: "{{baseUrl}}/api/doctors/{{doctorId}}/availability?date=2027-02-30"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is VALIDATION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION'));
+    language: text/javascript
+order: 10000

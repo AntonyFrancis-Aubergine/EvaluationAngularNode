@@ -1,0 +1,16 @@
+$kind: http-request
+name: "GET availability: days is above 31"
+description: ""
+url: "{{baseUrl}}/api/doctors/{{doctorId}}/availability?date={{day3}}&days=32"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is VALIDATION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION'));
+    language: text/javascript
+order: 12000

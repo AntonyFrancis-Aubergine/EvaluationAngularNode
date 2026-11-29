@@ -1,0 +1,27 @@
+$kind: http-request
+name: "POST reschedule (staff): tells the patient"
+description: Staff may move any appointment, beyond the 30 days a patient is limited to. Here it moves to 12:30; Asha gets an appointment_rescheduled notification.
+url: "{{baseUrl}}/api/appointments/{{apptA}}/reschedule"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "date": "{{day3}}",
+      "time": "12:30"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is at 12:30", () => {
+        pm.expect(pm.response.json().startsAt).to.eql(pm.collectionVariables.get('day3') + 'T07:00:00.000Z');
+      });
+    language: text/javascript
+order: 12000

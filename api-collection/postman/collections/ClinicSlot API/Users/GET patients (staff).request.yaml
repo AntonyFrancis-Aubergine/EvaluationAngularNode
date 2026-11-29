@@ -1,0 +1,21 @@
+$kind: http-request
+description: Staff pick a patient from this list when they book for someone. The ids are kept for later requests.
+url: "{{baseUrl}}/api/users/patients"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("lists the three patients with name and email only", () => {
+        const list = pm.response.json();
+        pm.expect(list.map((p) => p.email).sort()).to.eql(['asha@clinic.test', 'meera@clinic.test', 'rohan@clinic.test']);
+        pm.expect(Object.keys(list[0]).sort()).to.eql(['_id', 'email', 'name']);
+        pm.collectionVariables.set('ashaId', list.find((p) => p.email === 'asha@clinic.test')._id);
+        pm.collectionVariables.set('rohanId', list.find((p) => p.email === 'rohan@clinic.test')._id);
+      });
+    language: text/javascript
+order: 6000

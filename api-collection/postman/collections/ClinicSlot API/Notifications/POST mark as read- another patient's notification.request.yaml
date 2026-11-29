@@ -1,0 +1,16 @@
+$kind: http-request
+name: "POST mark as read: another patient's notification"
+description: ""
+url: "{{baseUrl}}/api/notifications/{{noteId}}/read"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 404', () => pm.response.to.have.status(404));
+      pm.test('error code is NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));
+    language: text/javascript
+order: 11000

@@ -1,0 +1,18 @@
+$kind: http-request
+name: "GET availability: beyond 30 days is free for staff"
+description: ""
+url: "{{baseUrl}}/api/doctors/{{doctorId}}/availability?date={{day31}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("slots are available", () => {
+        pm.expect(pm.response.json()[0].slots.some((s) => s.available)).to.eql(true);
+      });
+    language: text/javascript
+order: 9000

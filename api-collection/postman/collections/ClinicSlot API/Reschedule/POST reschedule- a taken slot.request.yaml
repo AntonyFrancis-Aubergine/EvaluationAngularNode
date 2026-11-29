@@ -1,0 +1,25 @@
+$kind: http-request
+name: "POST reschedule: a taken slot"
+description: 11:00 is Rohan's. The appointment stays where it was.
+url: "{{baseUrl}}/api/appointments/{{apptA}}/reschedule"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "date": "{{day3}}",
+      "time": "11:00"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 409', () => pm.response.to.have.status(409));
+      pm.test('error code is SLOT_TAKEN', () => pm.expect(pm.response.json().error.code).to.eql('SLOT_TAKEN'));
+    language: text/javascript
+order: 2000

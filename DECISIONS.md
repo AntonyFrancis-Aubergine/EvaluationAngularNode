@@ -227,6 +227,12 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Evidence:** the brief says "the earliest waitlist entry for that doctor and date whose patient can still take it without breaking any rule above" and "joining the same doctor and date twice is an error"; the rest is not stated.
 **Revisit when:** reviewers expect an entry per slot, an overlap check across doctors, or a refusal to join a day with free times.
 
+### D-033 The API collection is Postman v3 YAML, run in order on a seeded database (2026-11-29)
+**Options:** the v3 folder of YAML files · Collection v2.1 JSON plus an environment file · Bruno
+**Chose:** the v3 format (a folder of `*.request.yaml` files and an environment YAML under `api-collection/postman/`), because the reviewer's Postman refuses JSON collections in Local Mode and asks for v3; it also reviews request by request in a diff, and `postman collection run` and `lint` work on it. It is one ordered story on a freshly seeded database (tokens, ids and dates are collection variables; dates are worked out on the clinic calendar), with a status, error-code and shape assertion on each request.
+**Rejected:** v2.1 JSON, which was the first choice (every Postman version imports it) until the app turned out to refuse it in Local Mode; Bruno, because the project uses Postman.
+**Revisit when:** the collection must run against a database that is not reseeded (each request would then create its own data and clean up).
+
 ## With more time
 To be filled in at the end of the work.
 

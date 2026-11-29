@@ -1,0 +1,17 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/waitlist/{{waitId2}}"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{rohanToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 204', () => pm.response.to.have.status(204));
+      pm.test("has no body", () => {
+        pm.expect(pm.response.text()).to.eql('');
+      });
+    language: text/javascript
+order: 21000

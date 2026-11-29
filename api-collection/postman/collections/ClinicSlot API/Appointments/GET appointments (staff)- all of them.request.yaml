@@ -1,0 +1,21 @@
+$kind: http-request
+name: "GET appointments (staff): all of them"
+description: ""
+url: "{{baseUrl}}/api/appointments"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("lists all four", () => {
+        pm.expect(pm.response.json()).to.have.length(4);
+      });
+      pm.test("no passwordHash anywhere in the answer", () => {
+        pm.expect(pm.response.text()).to.not.include('passwordHash');
+      });
+    language: text/javascript
+order: 22000

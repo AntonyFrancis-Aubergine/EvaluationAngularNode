@@ -1,0 +1,24 @@
+$kind: http-request
+description: Slot times are clinic time (Asia/Kolkata). Nothing is booked yet, so every slot is free.
+url: "{{baseUrl}}/api/doctors/{{doctorId}}/availability?date={{day3}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("has sixteen free slots from 09:00 to 16:30, and no names or reasons", () => {
+        const days = pm.response.json();
+        pm.expect(days).to.have.length(1);
+        const slots = days[0].slots;
+        pm.expect(slots).to.have.length(16);
+        pm.expect(slots[0].time).to.eql('09:00');
+        pm.expect(slots[15].time).to.eql('16:30');
+        pm.expect(slots.every((s) => s.available)).to.eql(true);
+        pm.expect(Object.keys(slots[0]).sort()).to.eql(['available', 'startsAt', 'time']);
+      });
+    language: text/javascript
+order: 6000

@@ -1,0 +1,18 @@
+$kind: http-request
+name: "GET unread-count: one left"
+description: ""
+url: "{{baseUrl}}/api/notifications/unread-count"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is 1", () => {
+        pm.expect(pm.response.json()).to.eql({ count: 1 });
+      });
+    language: text/javascript
+order: 10000

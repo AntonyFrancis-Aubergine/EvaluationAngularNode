@@ -1,0 +1,3 @@
+$kind: collection
+description: Log in as each seeded account (the tokens are kept for the rest of the run), then the failures.
+order: 2000

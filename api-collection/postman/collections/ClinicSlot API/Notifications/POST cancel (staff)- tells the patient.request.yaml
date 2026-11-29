@@ -1,0 +1,29 @@
+$kind: http-request
+name: "POST cancel (staff): tells the patient"
+description: The reason is private to the patient and staff and is not copied into the notification.
+url: "{{baseUrl}}/api/appointments/{{apptD}}/cancel"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Doctor is ill"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("is cancelled, with the reason and who cancelled", () => {
+        const body = pm.response.json();
+        pm.expect(body.status).to.eql('cancelled');
+        pm.expect(body.cancelReason).to.eql('Doctor is ill');
+        pm.expect(body.cancelledBy).to.be.a('string');
+      });
+    language: text/javascript
+order: 1000

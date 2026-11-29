@@ -75,6 +75,8 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 
 Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (Asia/Kolkata). The staff roles are receptionist and admin.
 
+A Postman collection with every endpoint and its failure cases is in [`../api-collection`](../api-collection) (how to run it is in its README).
+
 Every request body and query is checked against a contract in the [`clinicslot-shared`](../shared) package (`import { bookBody } from 'clinicslot-shared'`) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same package is used by the Angular app (D-024).
 
 ## Layout

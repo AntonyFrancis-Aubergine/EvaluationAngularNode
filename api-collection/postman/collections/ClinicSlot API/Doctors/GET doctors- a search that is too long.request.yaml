@@ -1,0 +1,19 @@
+$kind: http-request
+name: "GET doctors: a search that is too long"
+description: The text is 101 characters; the limit is 100.
+url: "{{baseUrl}}/api/doctors?q={{longQuery}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ashaToken}}"
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('longQuery', 'a'.repeat(101));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is VALIDATION', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION'));
+    language: text/javascript
+order: 4000

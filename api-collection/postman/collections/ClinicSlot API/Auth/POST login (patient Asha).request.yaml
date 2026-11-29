@@ -1,0 +1,28 @@
+$kind: http-request
+description: Logs in with a seeded account and keeps the token for the requests that follow.
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{ashaEmail}}",
+      "password": "{{password}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      pm.test("answers a token and the user, without the password hash", () => {
+        const body = pm.response.json();
+        pm.expect(body.token).to.be.a('string');
+        pm.expect(body.user.role).to.eql('patient');
+        pm.expect(pm.response.text()).to.not.include('passwordHash');
+        pm.collectionVariables.set('ashaToken', body.token);
+      });
+    language: text/javascript
+order: 3000

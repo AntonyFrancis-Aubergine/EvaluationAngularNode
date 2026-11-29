@@ -1,0 +1,16 @@
+$kind: http-request
+name: "GET waitlist: staff"
+description: ""
+url: "{{baseUrl}}/api/waitlist"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{deskToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status is 403', () => pm.response.to.have.status(403));
+      pm.test('error code is FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));
+    language: text/javascript
+order: 12000
