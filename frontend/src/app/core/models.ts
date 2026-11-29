@@ -1,4 +1,4 @@
-import type { BookBody } from 'clinicslot-shared';
+import type { BookBody, NotificationType } from 'clinicslot-shared';
 
 export type Role = 'patient' | 'receptionist' | 'admin';
 export type AppointmentStatus = 'booked' | 'cancelled' | 'completed';
@@ -44,6 +44,16 @@ export interface Appointment {
 
 // A booking request is the API's contract (clinicslot-shared)
 export type NewAppointment = BookBody;
+
+// Not called `Notification`: the browser already has a global of that name
+export interface AppNotification {
+  _id: string;
+  type: NotificationType;
+  message: string;
+  appointment: string;
+  read: boolean;
+  createdAt: string;
+}
 
 export interface ApiError {
   error: { code: string; message: string };

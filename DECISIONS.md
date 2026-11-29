@@ -168,7 +168,7 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Options:** keep `Eager`, state in the components, `ngModel` and `subscribe` · adopt the skill's frontend rules before Part B · adopt them after Part B
 **Chose:** before Part B, so reschedule, waitlist and the notification bell are built on it: `OnPush` everywhere (lint rule on), a store the page provides (`AppointmentsStore`, `BookStore`; nothing to reset on logout), Promises with RxJS only for the doctor search, the latest-wins free times and the 15 s poll, reactive forms, presentational components, Retry for temporary errors, `returnUrl` after login, and every template in its own `.html` file. The behaviour is unchanged.
 **Rejected:** after Part B, because the new screens would be built twice; root-level stores, because they must be reset on logout; a Retry on a failed cancel or booking, because the form stays open and pressing the same button is the retry.
-**Revisit when:** two pages must share state (then a root store with a reset in `logout`). This replaces the `Eager` line of D-006 and the old switch-off of the OnPush lint rule.
+**Revisit when:** two pages must share state (then a root store with a reset in `logout`; the notification bell is the first case, D-030). This replaces the `Eager` line of D-006 and the old switch-off of the OnPush lint rule.
 
 ### D-026 Tailwind CSS 4 for the frontend styles (2026-11-28)
 **Options:** plain CSS in each component and one `styles.css` · Tailwind CSS 4 through PostCSS · a component library such as Angular Material
@@ -192,6 +192,29 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Assumption:** only the date and time change; the doctor, patient and reason stay. Patients move their own appointments, staff move any (the patient is notified later, M3). The limit of 3 is not counted again, moving to the appointment's own time succeeds as a no-op, a cancelled or started appointment cannot be moved (400 `NOT_ACTIVE` / `ALREADY_STARTED`, as in A-007), and one whose doctor is no longer active gets 404.
 **Evidence:** the brief says the appointment "keeps its id and moves to the new time" and "every business rule applies to the new time"; a move is not a new booking, so the limit does not grow.
 **Revisit when:** a patient must be able to change doctor in the same step.
+
+### D-029 Notifications are polled, not pushed (2026-11-29)
+**Options:** the bell asks `GET /api/notifications/unread-count` every 30 seconds · push with Socket.IO · server-sent events
+**Chose:** the poll, because of the time constraint: the deadline is 30 Nov, and a socket needs a new dependency, JWT authentication on the connection, CORS, reconnect and logout handling, and tests for each, while the brief only asks for a bell with the unread count and a list.
+**Rejected:** Socket.IO and server-sent events, for the time they cost, not because they are wrong; the poll gives a delay of up to 30 seconds.
+**Revisit when:** there is time, or a delay of seconds matters: a socket would replace only the poll in the store, and the four endpoints stay as they are.
+
+### D-030 The notification bell uses one store for the whole session (2026-11-29)
+**Options:** a store the page provides, like the others · a root store that follows the session · the bell's own component state
+**Chose:** `NotificationsStore`, provided in root, because the header is on every page, so no page can own it. It listens to `auth.user()`: it starts a 30-second poll for a logged-in patient, and resets and stops for anyone else, so `logout()` does not change. This is the case D-025 said to revisit.
+**Rejected:** a page store, because the bell outlives every page; component state, because the count and the list would be lost when the panel closes; a reset call inside `logout()`, because the store reacts to the session by itself and cannot be forgotten.
+**Revisit when:** another part of the header (or a second page) needs shared state; give it the same pattern.
+
+### D-031 A notification is written in the same transaction as the change it tells about (2026-11-29)
+**Options:** after the commit, best effort · in the same transaction · a queue that retries later
+**Chose:** the same transaction (the cancel is now one, and a reschedule already was), so a patient is never cancelled or moved without being told, and never told about a change that did not happen. If the notification cannot be written, the staff member gets an error and the appointment is unchanged.
+**Rejected:** after the commit, because a failed write would silently lose the notice; a queue, because it needs a worker and more moving parts than the deadline allows.
+**Revisit when:** notifications go to another channel (email, push), which should leave the transaction and retry.
+
+### A-009 What a notification says, who gets it and what the endpoints answer (2026-11-29)
+**Assumption:** only patients are notified, and only when staff act: a staff cancel gives `appointment_cancelled`, a staff reschedule to a different time gives `appointment_rescheduled`; a patient's own cancel or move, a staff move to the same time, and a failed attempt give nothing (`waitlist_promoted` is written by the waitlist). The message is one fixed sentence naming the doctor and the time in the patient's profile time zone as it is when written (the app has no screen to change it; the API does), and does not copy the cancel reason. The bell is shown to patients only; the four endpoints answer any logged-in user, with empty results for staff. `GET /api/notifications` is not capped. `read` returns the updated notification and is idempotent, `read-all` returns `{ updated: n }`, and someone else's or a bad id is a 404.
+**Evidence:** the brief says patients are notified "when staff cancel or reschedule their appointment" and fixes the three types and the fields; the rest is not stated.
+**Revisit when:** reviewers expect staff to get notices too, a patient can change their time zone in the app, or the list grows large (pagination).
 
 ## With more time
 To be filled in at the end of the work.

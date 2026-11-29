@@ -1,0 +1,36 @@
+<section class="panel mb-0 w-96 max-w-[90vw] shadow-lg" aria-label="Notification list">
+  <div class="mb-2 flex items-center justify-between gap-3">
+    <h2 class="m-0 text-base font-semibold">Notifications</h2>
+    @if (hasUnread()) {
+      <button type="button" class="btn-link" [disabled]="markingAll() || !!markingId()" (click)="markAll.emit()">Mark all read</button>
+    }
+  </div>
+
+  @if (error(); as error) {
+    <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="retry.emit()" />
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-muted">Loading notifications…</p>
+  } @else {
+    <ul class="m-0 list-none p-0">
+      @for (row of rows(); track row._id) {
+        <li class="flex items-start justify-between gap-3 border-t border-line py-2" [class.font-semibold]="!row.read">
+          <div>
+            <p class="m-0">{{ row.message }}</p>
+            <small class="font-normal text-muted">{{ row.when }}</small>
+          </div>
+          @if (!row.read) {
+            <button type="button" class="btn-link shrink-0" [disabled]="markingAll() || !!markingId()" (click)="markRead.emit(row._id)">
+              Mark read
+            </button>
+          }
+        </li>
+      } @empty {
+        @if (!error()) {
+          <li class="border-t border-line py-2 text-sm text-muted">No notifications yet.</li>
+        }
+      }
+    </ul>
+  }
+</section>

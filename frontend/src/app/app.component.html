@@ -13,6 +13,9 @@
         Book
       </a>
     </nav>
+    @if (user.role === 'patient') {
+      <app-notification-bell />
+    }
     <div class="who flex items-center gap-3 text-muted">
       <span>{{ user.name }} <small>({{ user.role }})</small></span>
       <button type="button" class="btn-link" (click)="onLogout()">Log out</button>

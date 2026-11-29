@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import type { RescheduleBody } from 'clinicslot-shared';
-import type { Appointment, DayAvailability, Doctor, NewAppointment, User } from './models';
+import type { Appointment, AppNotification, DayAvailability, Doctor, NewAppointment, User } from './models';
 
 // Every call to the API, as a Promise: a request is one answer, so it needs no stream.
 @Injectable({ providedIn: 'root' })
@@ -39,5 +39,21 @@ export class ApiService {
 
   reschedule(id: string, body: RescheduleBody): Promise<Appointment> {
     return firstValueFrom(this.http.post<Appointment>(`${this.base}/appointments/${id}/reschedule`, body));
+  }
+
+  unreadNotifications(): Promise<{ count: number }> {
+    return firstValueFrom(this.http.get<{ count: number }>(`${this.base}/notifications/unread-count`));
+  }
+
+  notifications(): Promise<AppNotification[]> {
+    return firstValueFrom(this.http.get<AppNotification[]>(`${this.base}/notifications`));
+  }
+
+  markNotificationRead(id: string): Promise<AppNotification> {
+    return firstValueFrom(this.http.post<AppNotification>(`${this.base}/notifications/${id}/read`, {}));
+  }
+
+  markAllNotificationsRead(): Promise<{ updated: number }> {
+    return firstValueFrom(this.http.post<{ updated: number }>(`${this.base}/notifications/read-all`, {}));
   }
 }

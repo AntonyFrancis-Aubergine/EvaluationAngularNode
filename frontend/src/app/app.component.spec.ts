@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { environment } from '../environments/environment';
 import { AppComponent } from './app.component';
 import { AuthService } from './core/auth.service';
+import { NotificationsStore } from './core/notifications.store';
 import { settle } from './testing';
 
 describe('AppComponent', () => {
@@ -13,7 +14,7 @@ describe('AppComponent', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
     });
   });
 
@@ -65,6 +66,7 @@ describe('AppComponent', () => {
       const fixture = TestBed.createComponent(AppComponent);
       const http = TestBed.inject(HttpTestingController);
       await settle(fixture);
+      await settle(fixture); // the bell is drawn in the first pass, the store starts asking in the next
       http.expectOne(countUrl).flush({ count });
       await settle(fixture);
       return { fixture, http, page: fixture.nativeElement as HTMLElement };
@@ -93,6 +95,18 @@ describe('AppComponent', () => {
       await settle(fixture);
 
       expect(bell(fixture.nativeElement)).toBeNull();
+      http.expectNone(countUrl);
+    });
+
+    it('does not ask for staff even when the store exists: only patients are notified', async () => {
+      vi.useFakeTimers();
+      loginAs('admin');
+      const http = TestBed.inject(HttpTestingController);
+
+      TestBed.inject(NotificationsStore);
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(60000);
+
       http.expectNone(countUrl);
     });
 
@@ -155,7 +169,32 @@ describe('AppComponent', () => {
       fixture.detectChanges();
 
       expect(bell(fixture.nativeElement)!.getAttribute('aria-label')).toBe('Notifications');
+      await vi.advanceTimersByTimeAsync(1); // the store has seen the new patient and starts asking
       http.expectOne(countUrl);
+    });
+
+    it('forgets the count and the list at logout: the next patient starts empty', async () => {
+      const { fixture, http, page } = await mount(4);
+      await open(fixture, http, [note('n1', 'Private to the first patient')]);
+      expect(bell(page)!.getAttribute('aria-label')).toBe('Notifications, 1 unread');
+
+      TestBed.inject(AuthService).logout();
+      await settle(fixture);
+      const login = TestBed.inject(AuthService).login('rohan@clinic.test', 'password123');
+      http
+        .expectOne(`${environment.apiUrl}/auth/login`)
+        .flush({ token: 't', user: { _id: 'p2', name: 'Rohan', email: 'rohan@clinic.test', role: 'patient', timezone: 'Asia/Kolkata' } });
+      await login;
+      await settle(fixture);
+      await settle(fixture);
+
+      expect(bell(page)!.getAttribute('aria-label')).toBe('Notifications');
+      bell(page)!.click();
+      await settle(fixture);
+      http.expectOne(`${environment.apiUrl}/notifications/unread-count`).flush({ count: 0 });
+      http.expectOne(listUrl).flush([]);
+      await settle(fixture);
+      expect(page.textContent).not.toContain('Private to the first patient');
     });
 
     it('opens a list of the notifications when the bell is clicked, with unread ones that can be marked read', async () => {

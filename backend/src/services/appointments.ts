@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { ClientSession, Types } from 'mongoose';
+import type { ClientSession, HydratedDocument, Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { AppointmentStatus, IAppointment } from '../models/Appointment.ts';
 import Doctor from '../models/Doctor.ts';
@@ -10,6 +10,7 @@ import { HttpError, isDuplicateKeyError } from '../errors.ts';
 import type { BookBody, ReasonBody, RescheduleBody } from 'clinicslot-shared';
 import { PATIENT_WINDOW_DAYS } from 'clinicslot-shared';
 import { toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
+import { notifyPatient } from './notifications.ts';
 
 const MAX_UPCOMING_PER_PATIENT = 3;
 
@@ -98,6 +99,8 @@ interface Booking {
   // through the same guards, with three differences: the appointment does not clash with itself, it does not count
   // toward the limit (it is already one of the patient's appointments), and it is updated, keeping its id.
   moving?: Types.ObjectId;
+  // With `moving`: tell the patient the appointment was moved (staff did it), in the same transaction (D-031)
+  notify?: boolean;
 }
 
 // The one guarded write every booking and every reschedule goes through, so rules 5 and 8 hold for simultaneous requests (D-022).
@@ -166,15 +169,27 @@ async function bookSlot(booking: Booking) {
 // The write half of a reschedule, inside bookSlot's transaction: one conditional update, so the appointment moves only if
 // it is still booked and has not started. If the update misses, nothing is written and the transaction ends with the reason.
 async function moveAppointment(id: Types.ObjectId, to: Booking, session: ClientSession) {
-  const moved = await Appointment.findOneAndUpdate(
+  const before = await Appointment.findOneAndUpdate(
     { _id: id, status: 'booked', startsAt: { $gt: new Date() } },
     { $set: { startsAt: to.startsAt, endsAt: to.endsAt } },
-    { returnDocument: 'after', session },
+    { returnDocument: 'before', session },
   );
-  if (moved) return moved;
-  const current = await Appointment.findById(id).session(session);
-  if (!current) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
-  throw notUpcoming(current, 'rescheduled');
+  if (!before) {
+    const current = await Appointment.findById(id).session(session);
+    if (!current) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
+    throw notUpcoming(current, 'rescheduled');
+  }
+  // Nothing to tell the patient when the time did not change
+  if (to.notify && before.startsAt.getTime() !== to.startsAt.getTime()) {
+    await notifyPatient(session, {
+      type: 'appointment_rescheduled',
+      patientId: before.patient,
+      doctorId: before.doctor,
+      appointmentId: before._id,
+      startsAt: to.startsAt,
+    });
+  }
+  return Appointment.findById(id).session(session);
 }
 
 // Moves an appointment to a new date and time. Every rule applies to the new time; the doctor, patient and reason stay.
@@ -200,6 +215,7 @@ async function rescheduleAppointment(actor: Actor, id: string, body: RescheduleB
     endsAt,
     reason: appointment.reason,
     moving: appointment._id,
+    notify: isStaff(actor),
   });
 }
 
@@ -240,14 +256,25 @@ function notUpcoming(appointment: Pick<IAppointment, 'status'>, done: 'cancelled
 }
 
 // Changes an appointment that is still upcoming (booked and not started yet) in one conditional write, so two requests at the
-// same moment cannot both succeed. When nothing matched, a second read says why (A-007).
-async function changeUpcoming(actor: Actor, id: string, changes: Partial<IAppointment>, done: 'cancelled' | 'edited') {
+// same moment cannot both succeed. When nothing matched, a second read says why (A-007). The write and `afterChange` (the
+// notification, D-031) are one transaction: both happen or neither does.
+async function changeUpcoming(
+  actor: Actor,
+  id: string,
+  changes: Partial<IAppointment>,
+  done: 'cancelled' | 'edited',
+  afterChange?: (changed: HydratedDocument<IAppointment>, session: ClientSession) => Promise<void>,
+) {
   await findManageable(actor, id); // a 404 for anyone who may not manage it
-  const updated = await Appointment.findOneAndUpdate(
-    { _id: id, status: 'booked', startsAt: { $gt: new Date() } },
-    { $set: changes },
-    { new: true },
-  );
+  const updated = await mongoose.connection.transaction(async (session) => {
+    const changed = await Appointment.findOneAndUpdate(
+      { _id: id, status: 'booked', startsAt: { $gt: new Date() } },
+      { $set: changes },
+      { returnDocument: 'after', session },
+    );
+    if (changed) await afterChange?.(changed, session);
+    return changed;
+  });
   if (updated) return updated;
 
   throw notUpcoming(await findManageable(actor, id), done);
@@ -260,6 +287,17 @@ async function cancelAppointment(actor: Actor, id: string, body: ReasonBody) {
     id,
     { status: 'cancelled', cancelReason, cancelledBy: actor._id, cancelledAt: new Date() },
     'cancelled',
+    // When staff cancel, the patient is told. A patient cancelling their own appointment needs no notice.
+    isStaff(actor)
+      ? (cancelled, session) =>
+          notifyPatient(session, {
+            type: 'appointment_cancelled',
+            patientId: cancelled.patient,
+            doctorId: cancelled.doctor,
+            appointmentId: cancelled._id,
+            startsAt: cancelled.startsAt,
+          })
+      : undefined,
   );
 }
 

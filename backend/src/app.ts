@@ -6,6 +6,7 @@ import authRoutes from './routes/auth.ts';
 import usersRoutes from './routes/users.ts';
 import doctorsRoutes from './routes/doctors.ts';
 import appointmentsRoutes from './routes/appointments.ts';
+import notificationsRoutes from './routes/notifications.ts';
 
 export function createApp() {
   const app = express();
@@ -18,6 +19,7 @@ export function createApp() {
   app.use('/api/users', usersRoutes);
   app.use('/api/doctors', doctorsRoutes);
   app.use('/api/appointments', appointmentsRoutes);
+  app.use('/api/notifications', notificationsRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

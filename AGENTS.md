@@ -46,7 +46,7 @@ One file per purpose. Skills read these paths; never create a second file for th
 - **Frontend tests:** `*.spec.ts` next to the file they test, using Vitest with TestBed (`describe`, `it` and `expect` are globals; the DOM comes from jsdom). Run once with `npx ng test --watch=false`.
 - **Frontend:** follow the `coding-rules` skill (`references/frontend.md`); where it differs, this file wins (D-025, D-026).
   - **Pages** are `frontend/src/app/pages/<name>/`: a smart `<name>.component.ts` (standalone, `templateUrl` (the template is a `<name>.component.html` file next to it, never an inline `template:`), `@if` / `@for`, `ChangeDetectionStrategy.OnPush` on every component, the lint rule enforces it) that injects the page's store, plus presentational components that only use `input()` and `output()`. Shared pieces are in `ui/`.
-  - **Stores** are `<name>.store.ts`, an `@Injectable()` the page provides: private `#signals` exposed read-only, and mutations return `Promise<boolean>`.
+  - **Stores** are `<name>.store.ts`, an `@Injectable()` the page provides: private `#signals` exposed read-only, and mutations return `Promise<boolean>`. The one exception is `core/notifications.store.ts` (the header bell): provided in root, it follows `auth.user()` and resets when the session changes (D-030).
   - **HTTP** calls live only in `core/api.service.ts` (Promises; RxJS only for real streams: the doctor search, the latest-wins free times, the poll).
   - **Errors:** error text and `isTemporary` come from `core/error-message.ts`. A temporary failure shows a Retry button, a permanent one only the message.
   - **Forms** are reactive (`NonNullableFormBuilder`).

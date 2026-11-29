@@ -65,6 +65,10 @@ Every route needs a login token (`Authorization: Bearer <token>`) except `GET /a
 | `PATCH /api/appointments/:id` | its patient or staff | change the visit reason of an upcoming appointment (400 `ALREADY_STARTED` once it has started) |
 | `POST /api/appointments/:id/cancel` | its patient or staff | cancel an upcoming appointment, with an optional `reason` (400 `NOT_ACTIVE` if it is not booked, 400 `ALREADY_STARTED` once it has started) |
 | `POST /api/appointments/:id/reschedule` | its patient or staff | move an upcoming appointment to `{ date, time }`: same id, every booking rule applies to the new time, the limit of 3 is not counted again. 409 `SLOT_TAKEN` leaves it unchanged. 400 `NOT_ACTIVE` / `ALREADY_STARTED` as for cancel. |
+| `GET /api/notifications` | logged in | your notifications, newest first: `_id`, `type` (`appointment_cancelled`, `appointment_rescheduled`, `waitlist_promoted`), `message`, `appointment`, `read`, `createdAt`. Only patients receive any, so staff get `[]`. |
+| `GET /api/notifications/unread-count` | logged in | `{ "count": n }` |
+| `POST /api/notifications/read-all` | logged in | marks all of yours as read, `{ "updated": n }` |
+| `POST /api/notifications/:id/read` | logged in | marks one of yours as read and returns it (again is fine); someone else's id is a 404 |
 
 Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (Asia/Kolkata). The staff roles are receptionist and admin.
 

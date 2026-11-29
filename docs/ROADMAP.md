@@ -85,7 +85,7 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - [x] Only the patient and staff can move it (404 for others), a cancelled or started appointment cannot be moved, a bad body is a 400 → `› "who may reschedule"`, `› "the request body"`, `contracts.test.js › "rescheduleBody"`
 - [x] The appointments page offers "Reschedule…" on an upcoming appointment, lists the doctor's free times for a chosen day, moves it, and shows "That slot has just been taken." without losing the old time → `appointments.component.spec.ts › "rescheduling"` (7 specs, failed before the feature)
 **Mutations** (each failed the named tests, then was undone): the appointment clashing with itself, the move counted toward the limit, no ownership check, no window check, no started/cancelled check, an optimistic move, no reload of the free times after a 409, no double-send guard, a wrong time sent. Removing only the doctor write is not caught by a reschedule test (the existing concurrency tests cover it for bookings).
-**Real server:** against a throwaway database (dropped): book, 409 on a taken slot with the appointment unchanged, a free slot, 404 for another patient, staff beyond 30 days, patient beyond 30 days 400, a bad body 400, and the old slot bookable again. The browser check could not run (the Chrome extension was not connected), so the screen was checked only by the specs.
+**Real server:** against a throwaway database (dropped): book, 409 on a taken slot with the appointment unchanged, a free slot, 404 for another patient, staff beyond 30 days, patient beyond 30 days 400, a bad body 400, and the old slot bookable again. The staff "Reschedule…" panel was also used on screen by the developer during the M3 check (2026-11-29); the patient's 409 "slot just taken" screen is covered by the specs.
 **Threat check:**
 - Who may call this? The appointment's patient and staff; anyone else gets 404.
 - What happens with concurrent or duplicate calls? One transaction through `bookSlot` (D-028); a duplicate click is ignored by the store.
@@ -96,10 +96,27 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 ### Reasons in the appointments list
 - [x] The list shows the visit reason, and why a cancelled appointment was cancelled, to the patient (their own rows) and to staff; the reason is shown as plain text, and a cancel shows the typed reason at once → `appointments.component.spec.ts › "reasons"` (4 specs, failed before the change; mutations: no `cancelReason` kept, `innerHTML`, cancelled rows showing the visit reason). The API already returned both fields.
 
+### [M3] Notifications
+**Story:** As a patient, I am told when the clinic cancels or moves my appointment, and I can see and clear my notifications from a bell in the header, so that I do not turn up for an appointment that no longer exists.
+**Acceptance** (each names its evidence):
+- [x] A staff cancel gives the patient one `appointment_cancelled`, and a staff reschedule to a new time one `appointment_rescheduled`, with `_id`, `type`, `message`, `appointment`, `read`, `createdAt` → `backend/tests/notifications.test.js › "a staff cancel gives the patient…"`, `› "a staff reschedule gives…"` (failed with 404/empty before)
+- [x] Nothing is written for a patient's own cancel or move, a staff move to the same time, or a failed attempt; the message is in the patient's time zone and does not carry the cancel reason → `› "no notification when there is nothing to tell"`, `› "the message shows the time…"`, `› "the cancel reason is not copied…"`
+- [x] The notification and the change are one transaction: a forced notification failure leaves the appointment booked, or at its old time → `› "written together with the change (D-031)"` (3 tests, one with six simultaneous cancels)
+- [x] The four endpoints: own notifications newest first, unread count, mark one (idempotent, 404 for another user's or a bad id), mark all (`{ updated }`), 401 without a token → `› "reading notifications (B3)"`
+- [x] The patient's header shows a bell with the unread count, polled every 30 seconds, a list with mark one and mark all, Retry for a temporary failure, Escape to close; staff see none; logout stops it and forgets the count and the list, and a late answer is dropped → `app.component.spec.ts › "notification bell"` (16 specs)
+**Mutations** (each failed the named tests, then was undone): no notification for staff, a notification for patients too, written after the commit instead of in it, notified for a same-time move, a patient move notified, a list or mark-one or mark-all not scoped to the caller, oldest first, the count including read ones; frontend: no reset at logout, late answers kept (`mergeMap`), staff polled, bell shown to staff, no double-click guard, message as markup, count not lowered, time in the wrong zone.
+**Test changes:** while making the committed bell specs pass, `app.component.spec.ts` got a catch-all route (logout navigates to `/login`), a second `settle` in `mount` and a 1 ms timer advance (the store starts asking one change-detection pass after the bell is drawn). No assertion was changed.
+**Real server:** against a throwaway database (dropped): a staff cancel and a staff move gave the patient two notifications with exactly the six fields and the expected sentences; the count was 2; another patient got 404 for the id; staff got `[]` and 0; mark one gave count 1, mark all `{ updated: 1 }` and 0; the patient's own cancel added none; no token gave 401. Checked on screen by the developer (2026-11-29, a patient window and a staff window on a throwaway database): the badge and list, mark one and mark all, nothing for a patient's own actions, a clean list for the next patient, Retry with the API stopped; it worked as described. Initial bundle 298.13 kB (was 284.76).
+**Threat check:**
+- Who may call this? Any logged-in user, scoped to their own notifications; staff never have any.
+- What happens with concurrent or duplicate calls? A cancel is one conditional update in a transaction (one winner, one notification); marking is idempotent; the store ignores a second click.
+- Which inputs does the client control, and which must the server own? Only the notification id in the path; the recipient, type, text and read state are written by the server.
+- What could the response leak? Only the six fields: no `user`, and no cancel reason.
+**Status:** Done
+
 ---
 
 ## Next
-- **M3 — Notifications:** types `appointment_cancelled`, `appointment_rescheduled`, `waitlist_promoted`; `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`. Patients are notified when staff cancel or reschedule. UI: a header bell with the unread count and a list to mark items read. It comes before the waitlist because a promotion creates a notification.
 - **M4 — Waitlist:** `POST /api/waitlist`, `GET /api/waitlist`, `DELETE /api/waitlist/:id`, patients only, no duplicate doctor and date entry. A freed slot (cancelled or rescheduled away) goes automatically to the earliest eligible entry. UI: "Join waitlist" on a full day, plus show and remove entries.
 - **M5 — Write-up:** the API collection in `api-collection/` covering every endpoint with failure cases, final `DECISIONS.md` (with what we would do with more time and the AI-use specifics), README check (setup steps, versions and commands).
 
@@ -109,14 +126,17 @@ Open items:
 - The tests drop the whole `MONGO_URL_TEST` database when they finish, so pointing that variable at the development database would wipe the development data → `backend/tests/helpers.js` (`dropDatabase`).
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
 - Neither `package.json` has an `engines` field, so the Node requirement in the READMEs is not enforced → `backend/package.json`, `frontend/package.json`.
-- Mongoose warns that the `new` option of `findOneAndUpdate` is deprecated; `changeUpcoming` still uses it (the reschedule code uses `returnDocument: 'after'`) → `backend/src/services/appointments.ts`.
 - Reschedule has no test that fails when only the doctor write is removed from `bookSlot`: it needs two overlapping moves with different start times, which only arise if a doctor's slot length changes (the booking version is in `tests/concurrency.test.js`) → `backend/tests/reschedule.test.js`.
 - No test races a cancel against a reschedule of the same appointment, so the "still booked and not started" condition in the update itself (`moveAppointment`) is covered only by the earlier check, not by a race → `backend/tests/reschedule.test.js`.
 - The reschedule panel is only tested for a patient; the staff version (no latest date on the picker, any patient's appointment) has no spec → `appointments.component.spec.ts`.
 - The "Move appointment" button is disabled until a time is chosen, but no spec fails without that (the store ignores a move with no time) → `reschedule-panel.component.html`.
 - A failed move shows its error at the top of the page, not inside the panel, so on a long list it can be out of sight → `appointments.component.html`.
-- The M2 reschedule screen has not been checked in a real browser yet (the extension was not connected); only specs and the real API were checked → M2 evidence in this file.
+- The patient's "That slot has just been taken." screen of the reschedule panel (a 409 from another window) has not been checked in a real browser; the specs and the real API cover it → M2 evidence in this file.
 - `my_docs/PROJECT_WALKTHROUGH.md` (not in git) has no reschedule chapter yet.
+- `GET /api/notifications` has no pagination, like the appointments list → `backend/src/services/notifications.ts` (`listNotifications`).
+- While the bell's list is open, a new notification (the count goes up at the next poll) does not reload the list until it is reopened → `frontend/src/app/ui/notification-bell.component.ts`.
+- The unread count is polled every 30 seconds, so a new notification shows up to 30 seconds late; Socket.IO or server-sent events would remove the wait (D-029).
+- The bell is not closed by a click outside the panel, only by Escape or a second click on the bell → `notification-bell.component.html`.
 - The items under "Left for later" in the Part A list above.
 
 Fixed (each has its entry in `FINDINGS.md`):

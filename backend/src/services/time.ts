@@ -58,6 +58,24 @@ function todayInClinic(): string {
   return clinicParts(new Date()).date;
 }
 
+// An instant as "Mon 31 Dec, 23:30" on the clock of the given IANA time zone: the same text the Angular app shows.
+function formatInZone(instant: Date, timeZone: string): string {
+  const parts: Record<string, string> = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(instant)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.weekday} ${parts.day} ${parts.month}, ${parts.hour}:${parts.minute}`;
+}
+
 export {
   DATE_RE,
   TIME_RE,
@@ -67,4 +85,5 @@ export {
   formatMinutes,
   addDays,
   todayInClinic,
+  formatInZone,
 };
