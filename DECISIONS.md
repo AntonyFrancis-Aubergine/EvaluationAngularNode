@@ -182,6 +182,17 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Rejected:** keeping the watcher on `npm test`, because it would hang; a separate script, because the brief names `npm test`.
 **Revisit when:** a watch mode is wanted for development (run `npx ng test`).
 
+### D-028 Reschedule goes through `bookSlot`, as an option (2026-11-29)
+**Options:** a separate `moveSlot` with its own checks · `bookSlot` with a `moving` appointment id · cancel the old appointment and book a new one
+**Chose:** `bookSlot` with `moving`, because the guards (patient and doctor writes, overlap check, unique index) stay in one place. A move skips the limit count (it adds no appointment), leaves its own old time out of the overlap check, and updates the appointment in the same transaction, so a 409 leaves it where it was and the id never changes.
+**Rejected:** a separate `moveSlot`, because the guards could drift apart; cancel then book, because the id changes and a failure after the cancel loses the patient's slot (invariant 9).
+**Revisit when:** a third kind of booking path appears (waitlist promotion should use `bookSlot` too).
+
+### A-008 What a reschedule may change, and who may do it (2026-11-29)
+**Assumption:** only the date and time change; the doctor, patient and reason stay. Patients move their own appointments, staff move any (the patient is notified later, M3). The limit of 3 is not counted again, moving to the appointment's own time succeeds as a no-op, a cancelled or started appointment cannot be moved (400 `NOT_ACTIVE` / `ALREADY_STARTED`, as in A-007), and one whose doctor is no longer active gets 404.
+**Evidence:** the brief says the appointment "keeps its id and moves to the new time" and "every business rule applies to the new time"; a move is not a new booking, so the limit does not grow.
+**Revisit when:** a patient must be able to change doctor in the same step.
+
 ## With more time
 To be filled in at the end of the work.
 

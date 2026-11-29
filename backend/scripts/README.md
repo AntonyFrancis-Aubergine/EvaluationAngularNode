@@ -13,7 +13,7 @@ It exits 0 on PASS and 1 if either is broken. It only touches its own database, 
 
 ## What stops a double booking
 
-Booking is one guarded write, `bookSlot` in `src/services/appointments.ts`. It has three guards, and each covers what the others cannot:
+Booking and rescheduling are one guarded write, `bookSlot` in `src/services/appointments.ts` (a reschedule passes `moving`: it skips the limit count, leaves the appointment's own old time out of the overlap check, and updates instead of inserting). It has three guards, and each covers what the others cannot:
 
 | Guard | Stops | How |
 |---|---|---|
@@ -35,6 +35,6 @@ A transaction alone is **not** enough: two transactions that insert different do
 
 - **Someone removes the index, the patient write or the doctor write.** The concurrency tests fail.
 - **A database restored from a backup without the index**, or one that already has duplicates: the server stops at startup; cancel one of each pair, then start again.
-- **A new booking path that does not use `bookSlot`** (Part B reschedule or waitlist promotion written separately) would skip all the guards. Reuse `bookSlot`.
+- **A new booking path that does not use `bookSlot`** (the waitlist promotion, written separately) would skip all the guards. Reuse `bookSlot`; reschedule already does.
 
 The reasoning behind the choices is in D-022 in `DECISIONS.md`.

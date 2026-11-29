@@ -58,14 +58,14 @@ src/
     pages/
       login/               the login form
       book/                book.component (smart) + book.store, doctor-list and slot-picker (presentational)
-      appointments/        appointments.component (smart) + appointments.store, appointments-table and cancel-action
+      appointments/        appointments.component (smart) + appointments.store, appointments-table, cancel-action and reschedule-panel
   environments/environment.ts
 ```
 
 ## How it works
 
 - **Login:** the token and the user are kept in `localStorage` (`clinicslot.token` and `clinicslot.user`). The interceptor sends the token on every request and logs the user out when the API answers 401.
-- **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot; a patient's date picker stops 30 clinic days ahead, staff have no limit. `appointments` lists appointments and cancels upcoming ones, and refreshes itself every 15 seconds while the page is open (it stops when you leave, and keeps trying after an error).
+- **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot; a patient's date picker stops 30 clinic days ahead, staff have no limit. `appointments` lists appointments, cancels upcoming ones, and moves them ("Reschedule…": pick a day and one of the doctor's free times; a taken slot shows "That slot has just been taken." and the appointment keeps its time), and refreshes itself every 15 seconds while the page is open (it stops when you leave, and keeps trying after an error).
 - **Times:** the booking screen shows clinic time (Asia/Kolkata). Every other screen shows the user's profile time zone: the appointments store formats each time with `formatWhen` in `core/format-time.ts` (the date pipe cannot take zone names). A new screen that shows a time must do the same.
 
 ## Notes for working in this code
@@ -77,5 +77,5 @@ src/
 - **Styles are Tailwind classes** (D-026). The colours and the font are theme tokens in `src/styles.css` (`bg-surface`, `text-muted`, `border-line`, `text-danger`, ...); `btn`, `btn-secondary`, `btn-danger`, `btn-link`, `field-input` and `panel` are the repeated pieces. There are no component `styles:` and no `::ng-deep`. A class that is added by `routerLinkActive` needs the `!` modifier to win over the plain one.
 - HTTP calls go only through `core/api.service.ts`, and error text only through `core/error-message.ts`.
 - **Specs** find things by role and text (a button named "Retry"), not by CSS class, and call `settle(fixture)` after answering a request.
-- Requests are checked with the same contract as the API, from the `clinicslot-shared` package (`import { check, bookBody } from 'clinicslot-shared'`; `check(bookBody, …)` before a booking is sent, `check(reasonBody, …)` before a cancel). It is a `file:../shared` dependency (a link), and `npm install` here also installs its own dependency (the `postinstall` script). The decision is D-024.
+- Requests are checked with the same contract as the API, from the `clinicslot-shared` package (`import { check, bookBody } from 'clinicslot-shared'`; `check(bookBody, …)` before a booking is sent, `check(reasonBody, …)` before a cancel, `check(rescheduleBody, …)` before a move). It is a `file:../shared` dependency (a link), and `npm install` here also installs its own dependency (the `postinstall` script). The decision is D-024.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

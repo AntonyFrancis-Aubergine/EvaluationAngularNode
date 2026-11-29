@@ -22,14 +22,33 @@
         }
         <td class="border-b border-line px-3 py-2.5 align-top">{{ row.appointment.status }}</td>
         <td class="border-b border-line px-3 py-2.5 align-top">
-          @if (row.canCancel) {
-            <app-cancel-action
-              [sending]="cancellingId() === row.appointment._id"
-              (confirm)="cancelRequest.emit({ id: row.appointment._id, reason: $event })"
-            />
+          @if (row.canChange) {
+            <div class="flex flex-wrap items-start gap-2">
+              <app-cancel-action
+                [sending]="cancellingId() === row.appointment._id"
+                (confirm)="cancelRequest.emit({ id: row.appointment._id, reason: $event })"
+              />
+              <button type="button" class="btn-secondary" (click)="rescheduleOpen.emit(row.appointment._id)">Reschedule…</button>
+            </div>
           }
         </td>
       </tr>
+      @if (reschedule(); as panel) {
+        @if (panel.id === row.appointment._id) {
+          <tr>
+            <td [attr.colspan]="showPatient() ? 5 : 4" class="border-b border-line px-3 py-2.5">
+              <app-reschedule-panel
+                [view]="panel"
+                (dateChange)="rescheduleDate.emit($event)"
+                (pick)="reschedulePick.emit($event)"
+                (retrySlots)="rescheduleRetry.emit()"
+                (move)="rescheduleMove.emit()"
+                (dismiss)="rescheduleClose.emit()"
+              />
+            </td>
+          </tr>
+        }
+      }
     } @empty {
       <tr>
         <td colspan="5" class="px-3 py-2.5 text-sm text-muted">No appointments yet. <a routerLink="/book" class="text-accent underline">Book one</a>.</td>

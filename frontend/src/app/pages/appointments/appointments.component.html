@@ -12,5 +12,12 @@
     [showPatient]="auth.isStaff()"
     [cancellingId]="store.cancellingId()"
     (cancelRequest)="onCancel($event)"
+    [reschedule]="store.reschedule()"
+    (rescheduleOpen)="store.openReschedule($event)"
+    (rescheduleDate)="store.loadSlots($event)"
+    (reschedulePick)="store.chooseSlot($event)"
+    (rescheduleRetry)="store.retrySlots()"
+    (rescheduleMove)="onMove()"
+    (rescheduleClose)="store.closeReschedule()"
   />
 }

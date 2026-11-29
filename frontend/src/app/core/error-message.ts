@@ -23,3 +23,14 @@ export function isTemporary(err: unknown): boolean {
 export function toAppError(err: unknown): AppError {
   return { message: errorMessage(err), temporary: isTemporary(err) };
 }
+
+// A request's answer as a value instead of a thrown error, for code that keeps both outcomes in signals.
+export type Loaded<T> = { data: T } | { error: AppError };
+
+export async function attempt<T>(request: Promise<T>): Promise<Loaded<T>> {
+  try {
+    return { data: await request };
+  } catch (err) {
+    return { error: toAppError(err) };
+  }
+}

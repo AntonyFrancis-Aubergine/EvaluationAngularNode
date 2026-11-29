@@ -72,12 +72,30 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - [x] **Shared Zod contracts** — the `clinicslot-shared` package holds the request schemas and limits for both apps (D-024; tests: `contracts.test.js` and the frontend checks before sending)
 - [x] **Slice 4 — Frontend** — done, 4 defects: polling stops when the page is left and survives errors, only the latest slot answer is used, Cancel is not offered for started appointments and a second click is ignored, a failed patients request shows its error, a damaged saved user no longer breaks startup (tests: `appointments.component.spec.ts`, `book.store.spec.ts`, `auth.service.spec.ts`; checked in a real browser too)
 - [x] **Frontend refactor (before Part B)** — OnPush, a store per page, Promises, reactive forms, templates in `.html` files, Retry for temporary errors, `returnUrl` after login, and Tailwind CSS 4; the behaviour is unchanged (D-025, D-026, D-027). The failing specs are in commit `fde1b3a`, the refactor is the commit after it. Checked in a real browser (login, book, cancel, Retry with the API stopped, the staff view).
-- Left for later: the reschedule helper that excludes the appointment being moved (it starts Part B's reschedule), booking locks use `updatedAt`, the old non-unique index stays in existing databases, a login rate limit, some tests that assert less than they could.
+- Left for later: booking locks use `updatedAt`, the old non-unique index stays in existing databases, a login rate limit, some tests that assert less than they could.
+
+## Part B
+
+### [M2] Reschedule
+**Story:** As a patient (or the front desk for a patient), I can move an upcoming appointment to another free time, so that I keep it without cancelling and booking again.
+**Acceptance** (each names its evidence):
+- [x] `POST /api/appointments/:id/reschedule` with `{ date, time }` returns 200 with the same `_id` at the new time; the old slot is free afterwards → `backend/tests/reschedule.test.js › "returns 200 with the same id at the new time…"`, `› "frees the old slot…"` (failed with 404 before the feature)
+- [x] A taken slot is a 409 and nothing changes, including under simultaneous moves and bookings (invariant 9, rule 8) → `› "a taken slot is a 409 SLOT_TAKEN, and neither appointment moves"`, `› "simultaneous moves"` (4 tests)
+- [x] Every rule applies to the new time: past, grid, hours, the 30-day window for patients (not for staff), back to back allowed, and the limit of 3 does not block a move → `› "a failed move changes nothing"`, `› "a successful move"`
+- [x] Only the patient and staff can move it (404 for others), a cancelled or started appointment cannot be moved, a bad body is a 400 → `› "who may reschedule"`, `› "the request body"`, `contracts.test.js › "rescheduleBody"`
+- [x] The appointments page offers "Reschedule…" on an upcoming appointment, lists the doctor's free times for a chosen day, moves it, and shows "That slot has just been taken." without losing the old time → `appointments.component.spec.ts › "rescheduling"` (7 specs, failed before the feature)
+**Mutations** (each failed the named tests, then was undone): the appointment clashing with itself, the move counted toward the limit, no ownership check, no window check, no started/cancelled check, an optimistic move, no reload of the free times after a 409, no double-send guard, a wrong time sent. Removing only the doctor write is not caught by a reschedule test (the existing concurrency tests cover it for bookings).
+**Real server:** against a throwaway database (dropped): book, 409 on a taken slot with the appointment unchanged, a free slot, 404 for another patient, staff beyond 30 days, patient beyond 30 days 400, a bad body 400, and the old slot bookable again. The browser check could not run (the Chrome extension was not connected), so the screen was checked only by the specs.
+**Threat check:**
+- Who may call this? The appointment's patient and staff; anyone else gets 404.
+- What happens with concurrent or duplicate calls? One transaction through `bookSlot` (D-028); a duplicate click is ignored by the store.
+- Which inputs does the client control, and which must the server own? Only the date and time; the doctor, patient, status and reason come from the stored appointment.
+- What could the response leak? The same fields as cancel.
+**Status:** Done
 
 ---
 
 ## Next
-- **M2 — Reschedule:** `POST /api/appointments/:id/reschedule` with `{ date, time }`. Keeps the id, applies every booking rule to the new time, returns 409 and leaves the appointment unchanged if the slot is taken. UI: a "Reschedule" action on the appointments page that lets the user pick a new free time.
 - **M3 — Notifications:** types `appointment_cancelled`, `appointment_rescheduled`, `waitlist_promoted`; `GET /api/notifications`, `GET /api/notifications/unread-count`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`. Patients are notified when staff cancel or reschedule. UI: a header bell with the unread count and a list to mark items read. It comes before the waitlist because a promotion creates a notification.
 - **M4 — Waitlist:** `POST /api/waitlist`, `GET /api/waitlist`, `DELETE /api/waitlist/:id`, patients only, no duplicate doctor and date entry. A freed slot (cancelled or rescheduled away) goes automatically to the earliest eligible entry. UI: "Join waitlist" on a full day, plus show and remove entries.
 - **M5 — Write-up:** the API collection in `api-collection/` covering every endpoint with failure cases, final `DECISIONS.md` (with what we would do with more time and the AI-use specifics), README check (setup steps, versions and commands).
@@ -88,6 +106,14 @@ Open items:
 - The tests drop the whole `MONGO_URL_TEST` database when they finish, so pointing that variable at the development database would wipe the development data → `backend/tests/helpers.js` (`dropDatabase`).
 - Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
 - Neither `package.json` has an `engines` field, so the Node requirement in the READMEs is not enforced → `backend/package.json`, `frontend/package.json`.
+- Mongoose warns that the `new` option of `findOneAndUpdate` is deprecated; `changeUpcoming` still uses it (the reschedule code uses `returnDocument: 'after'`) → `backend/src/services/appointments.ts`.
+- Reschedule has no test that fails when only the doctor write is removed from `bookSlot`: it needs two overlapping moves with different start times, which only arise if a doctor's slot length changes (the booking version is in `tests/concurrency.test.js`) → `backend/tests/reschedule.test.js`.
+- No test races a cancel against a reschedule of the same appointment, so the "still booked and not started" condition in the update itself (`moveAppointment`) is covered only by the earlier check, not by a race → `backend/tests/reschedule.test.js`.
+- The reschedule panel is only tested for a patient; the staff version (no latest date on the picker, any patient's appointment) has no spec → `appointments.component.spec.ts`.
+- The "Move appointment" button is disabled until a time is chosen, but no spec fails without that (the store ignores a move with no time) → `reschedule-panel.component.html`.
+- A failed move shows its error at the top of the page, not inside the panel, so on a long list it can be out of sight → `appointments.component.html`.
+- The M2 reschedule screen has not been checked in a real browser yet (the extension was not connected); only specs and the real API were checked → M2 evidence in this file.
+- `my_docs/PROJECT_WALKTHROUGH.md` (not in git) has no reschedule chapter yet.
 - The items under "Left for later" in the Part A list above.
 
 Fixed (each has its entry in `FINDINGS.md`):

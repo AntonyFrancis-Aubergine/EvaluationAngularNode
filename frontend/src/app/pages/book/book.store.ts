@@ -5,19 +5,10 @@ import { bookBody, check } from 'clinicslot-shared';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import type { AppError } from '../../core/error-message';
-import { toAppError } from '../../core/error-message';
+import { attempt } from '../../core/error-message';
 import type { Doctor, Slot, User } from '../../core/models';
 
 type Patient = Pick<User, '_id' | 'name' | 'email'>;
-type Loaded<T> = { data: T } | { error: AppError };
-
-async function attempt<T>(request: Promise<T>): Promise<Loaded<T>> {
-  try {
-    return { data: await request };
-  } catch (err) {
-    return { error: toAppError(err) };
-  }
-}
 
 // The state of the booking page: the doctors, the free times of the chosen doctor and day, and the booking itself.
 // The page provides it, so it ends with the page.

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { Types } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { AppointmentStatus, IAppointment } from '../models/Appointment.ts';
 import Doctor from '../models/Doctor.ts';
@@ -7,7 +7,7 @@ import type { IDoctor } from '../models/Doctor.ts';
 import User from '../models/User.ts';
 import type { IUser, Role } from '../models/User.ts';
 import { HttpError, isDuplicateKeyError } from '../errors.ts';
-import type { BookBody, ReasonBody } from 'clinicslot-shared';
+import type { BookBody, ReasonBody, RescheduleBody } from 'clinicslot-shared';
 import { PATIENT_WINDOW_DAYS } from 'clinicslot-shared';
 import { toInstant, clinicParts, minutesOf, addDays, todayInClinic } from './time.ts';
 
@@ -94,9 +94,13 @@ interface Booking {
   startsAt: Date;
   endsAt: Date;
   reason: string;
+  // Set when an existing appointment is being moved to this time instead of a new one being made (B1). The move goes
+  // through the same guards, with three differences: the appointment does not clash with itself, it does not count
+  // toward the limit (it is already one of the patient's appointments), and it is updated, keeping its id.
+  moving?: Types.ObjectId;
 }
 
-// The one guarded write every booking goes through, so rules 5 and 8 hold for simultaneous requests (D-022).
+// The one guarded write every booking and every reschedule goes through, so rules 5 and 8 hold for simultaneous requests (D-022).
 // - Writing the patient's own record first makes two bookings for the same patient conflict, so one is retried
 //   and its count below sees the other's appointment. Without it both would count 2 and both would insert.
 // - The unique index on (doctor, start) turns a second booking of the same slot into a duplicate-key error.
@@ -110,11 +114,14 @@ async function bookSlot(booking: Booking) {
       await Doctor.updateOne({ _id: booking.doctorId }, { $currentDate: { updatedAt: true } }, { session });
 
       // Upcoming means booked and not started yet: cancelled and past appointments do not count (rule 5).
-      const held = await Appointment.countDocuments({
-        patient: booking.patientId,
-        status: 'booked',
-        startsAt: { $gt: new Date() },
-      }).session(session);
+      // A move adds no appointment, so a patient who holds 3 can still move one.
+      const held = booking.moving
+        ? 0
+        : await Appointment.countDocuments({
+            patient: booking.patientId,
+            status: 'booked',
+            startsAt: { $gt: new Date() },
+          }).session(session);
       if (held >= MAX_UPCOMING_PER_PATIENT) {
         throw new HttpError(
           400,
@@ -129,8 +136,11 @@ async function bookSlot(booking: Booking) {
         status: 'booked',
         startsAt: { $lt: booking.endsAt },
         endsAt: { $gt: booking.startsAt },
+        ...(booking.moving && { _id: { $ne: booking.moving } }), // its own old time is not a clash
       }).session(session);
       if (clash) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
+
+      if (booking.moving) return moveAppointment(booking.moving, booking, session);
 
       const [created] = await Appointment.create(
         [
@@ -151,6 +161,46 @@ async function bookSlot(booking: Booking) {
     if (isDuplicateKeyError(err)) throw new HttpError(409, 'SLOT_TAKEN', 'That slot has just been taken.');
     throw err;
   }
+}
+
+// The write half of a reschedule, inside bookSlot's transaction: one conditional update, so the appointment moves only if
+// it is still booked and has not started. If the update misses, nothing is written and the transaction ends with the reason.
+async function moveAppointment(id: Types.ObjectId, to: Booking, session: ClientSession) {
+  const moved = await Appointment.findOneAndUpdate(
+    { _id: id, status: 'booked', startsAt: { $gt: new Date() } },
+    { $set: { startsAt: to.startsAt, endsAt: to.endsAt } },
+    { returnDocument: 'after', session },
+  );
+  if (moved) return moved;
+  const current = await Appointment.findById(id).session(session);
+  if (!current) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
+  throw notUpcoming(current, 'rescheduled');
+}
+
+// Moves an appointment to a new date and time. Every rule applies to the new time; the doctor, patient and reason stay.
+async function rescheduleAppointment(actor: Actor, id: string, body: RescheduleBody) {
+  const appointment = await findManageable(actor, id); // a 404 for anyone who may not manage it
+  if (appointment.status !== 'booked' || appointment.startsAt <= new Date()) throw notUpcoming(appointment, 'rescheduled');
+
+  const doctor = await Doctor.findById(appointment.doctor);
+  if (!doctor || !doctor.active) throw new HttpError(404, 'NOT_FOUND', 'Doctor not found.');
+
+  const startsAt = toInstant(body.date, body.time);
+  const endsAt = new Date(startsAt.getTime() + doctor.slotMinutes * 60 * 1000);
+  validateSlot(doctor, startsAt, endsAt);
+  if (!isWithinBookingWindow(actor, startsAt)) {
+    throw new HttpError(400, 'TOO_FAR_AHEAD', `Patients can book up to ${PATIENT_WINDOW_DAYS} days ahead.`);
+  }
+
+  return bookSlot({
+    doctorId: appointment.doctor,
+    patientId: appointment.patient,
+    createdBy: appointment.createdBy,
+    startsAt,
+    endsAt,
+    reason: appointment.reason,
+    moving: appointment._id,
+  });
 }
 
 async function listAppointments(actor: Actor, query: { status?: unknown }) {
@@ -183,6 +233,12 @@ async function findManageable(actor: Actor, id: string) {
   return appointment;
 }
 
+// Why an appointment cannot be changed: it is no longer booked, or it has started (A-007).
+function notUpcoming(appointment: Pick<IAppointment, 'status'>, done: 'cancelled' | 'edited' | 'rescheduled') {
+  if (appointment.status !== 'booked') return new HttpError(400, 'NOT_ACTIVE', `Only booked appointments can be ${done}.`);
+  return new HttpError(400, 'ALREADY_STARTED', 'That appointment has already started.');
+}
+
 // Changes an appointment that is still upcoming (booked and not started yet) in one conditional write, so two requests at the
 // same moment cannot both succeed. When nothing matched, a second read says why (A-007).
 async function changeUpcoming(actor: Actor, id: string, changes: Partial<IAppointment>, done: 'cancelled' | 'edited') {
@@ -194,9 +250,7 @@ async function changeUpcoming(actor: Actor, id: string, changes: Partial<IAppoin
   );
   if (updated) return updated;
 
-  const current = await findManageable(actor, id);
-  if (current.status !== 'booked') throw new HttpError(400, 'NOT_ACTIVE', `Only booked appointments can be ${done}.`);
-  throw new HttpError(400, 'ALREADY_STARTED', 'That appointment has already started.');
+  throw notUpcoming(await findManageable(actor, id), done);
 }
 
 async function cancelAppointment(actor: Actor, id: string, body: ReasonBody) {
@@ -220,6 +274,7 @@ export {
   listAppointments,
   getAppointment,
   cancelAppointment,
+  rescheduleAppointment,
   updateReason,
   isStaff,
 };

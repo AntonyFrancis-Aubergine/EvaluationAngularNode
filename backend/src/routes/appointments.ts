@@ -2,7 +2,7 @@ import express from 'express';
 import { asyncHandler } from '../errors.ts';
 import { authenticate } from '../middleware/auth.ts';
 import { parse } from '../validation.ts';
-import { bookBody, reasonBody } from 'clinicslot-shared';
+import { bookBody, reasonBody, rescheduleBody } from 'clinicslot-shared';
 import * as service from '../services/appointments.ts';
 
 const router = express.Router();
@@ -40,6 +40,13 @@ router.post(
   '/:id/cancel',
   asyncHandler<{ id: string }>(async (req, res) => {
     res.json(await service.cancelAppointment(req.user, req.params.id, parse(reasonBody, req.body ?? {})));
+  }),
+);
+
+router.post(
+  '/:id/reschedule',
+  asyncHandler<{ id: string }>(async (req, res) => {
+    res.json(await service.rescheduleAppointment(req.user, req.params.id, parse(rescheduleBody, req.body ?? {})));
   }),
 );
 

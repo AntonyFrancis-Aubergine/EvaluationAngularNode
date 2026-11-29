@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
+import type { RescheduleBody } from 'clinicslot-shared';
 import type { Appointment, DayAvailability, Doctor, NewAppointment, User } from './models';
 
 // Every call to the API, as a Promise: a request is one answer, so it needs no stream.
@@ -34,5 +35,9 @@ export class ApiService {
 
   cancel(id: string, reason: string): Promise<Appointment> {
     return firstValueFrom(this.http.post<Appointment>(`${this.base}/appointments/${id}/cancel`, { reason }));
+  }
+
+  reschedule(id: string, body: RescheduleBody): Promise<Appointment> {
+    return firstValueFrom(this.http.post<Appointment>(`${this.base}/appointments/${id}/reschedule`, body));
   }
 }

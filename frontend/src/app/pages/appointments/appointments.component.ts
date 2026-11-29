@@ -23,4 +23,8 @@ export class AppointmentsComponent {
   protected onCancel(request: CancelRequest): void {
     void this.store.cancel(request.id, request.reason);
   }
+
+  protected onMove(): void {
+    void this.store.move();
+  }
 }

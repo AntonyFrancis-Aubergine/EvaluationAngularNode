@@ -1,0 +1,36 @@
+<section class="panel mb-0" aria-label="Reschedule">
+  <div class="mb-4 max-w-56">
+    <label>
+      New date
+      <input
+        type="date"
+        class="field-input"
+        aria-label="New date"
+        [min]="view().minDate"
+        [attr.max]="view().maxDate"
+        [formControl]="date"
+      />
+    </label>
+  </div>
+  <p class="text-sm text-muted">Times are clinic time (India Standard Time).</p>
+
+  @if (view().slotsError; as error) {
+    <app-alert [message]="error.message" [retryable]="error.temporary" (retry)="onRetrySlots()" />
+  }
+  @if (chosenDate()) {
+    <app-slot-picker
+      [slots]="view().slots"
+      [loading]="view().slotsLoading"
+      [doctorName]="view().doctorName"
+      [chosenTime]="view().chosenTime"
+      (pick)="pick.emit($event)"
+    />
+  }
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button" class="btn" [disabled]="!view().chosenTime || view().sending" (click)="move.emit()">
+      {{ view().sending ? 'Moving…' : 'Move appointment' }}
+    </button>
+    <button type="button" class="btn-link" (click)="dismiss.emit()">Keep it</button>
+  </div>
+</section>
