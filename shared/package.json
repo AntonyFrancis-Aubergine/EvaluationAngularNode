@@ -9,7 +9,8 @@
     "./auth": "./auth.ts",
     "./users": "./users.ts",
     "./doctors": "./doctors.ts",
-    "./appointments": "./appointments.ts"
+    "./appointments": "./appointments.ts",
+    "./notifications": "./notifications.ts"
   },
   "description": "The request contracts shared by the API and the Angular app (see index.ts and D-024)",
   "dependencies": {

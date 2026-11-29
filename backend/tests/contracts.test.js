@@ -1,6 +1,7 @@
 import {
   MAX_DAYS,
   MAX_SEARCH_LENGTH,
+  NOTIFICATION_TYPES,
   PATIENT_WINDOW_DAYS,
   availabilityQuery,
   bookBody,
@@ -70,6 +71,10 @@ describe('shared contracts', () => {
     ])('refuses %s with a message that names the field', (_label, input, field) => {
       expect(check(rescheduleBody, input).error).toContain(field);
     });
+  });
+
+  test('the notification types are the three the brief names', () => {
+    expect(NOTIFICATION_TYPES).toEqual(['appointment_cancelled', 'appointment_rescheduled', 'waitlist_promoted']);
   });
 
   describe('profileBody', () => {

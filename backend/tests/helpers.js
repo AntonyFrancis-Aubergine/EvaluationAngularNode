@@ -24,7 +24,12 @@ async function teardown() {
 }
 
 async function reset() {
-  await Promise.all([User.deleteMany({}), Doctor.deleteMany({}), Appointment.deleteMany({})]);
+  await Promise.all([
+    User.deleteMany({}),
+    Doctor.deleteMany({}),
+    Appointment.deleteMany({}),
+    mongoose.connection.collection('notifications').deleteMany({}), // by name: the collection may not exist yet
+  ]);
   const passwordHash = await User.hashPassword(PASSWORD);
   const [admin, receptionist, asha, rohan] = await User.create([
     { name: 'Admin', email: 'admin@test.dev', role: 'admin', passwordHash },
