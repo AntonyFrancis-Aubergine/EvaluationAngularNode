@@ -11,10 +11,19 @@ import type { Appointment, Slot } from '../../core/models';
 
 const REFRESH_MS = 15000;
 
+function reasonText(appointment: Appointment): string {
+  if (appointment.status === 'cancelled') {
+    return appointment.cancelReason ? `Cancelled: ${appointment.cancelReason}` : 'Cancelled';
+  }
+  return appointment.reason || '—';
+}
+
 // One table row: the appointment, with what the template needs worked out in advance.
 export interface AppointmentRow {
   appointment: Appointment;
   when: string;
+  // What the Reason column shows: the visit reason, or for a cancelled appointment why it was cancelled
+  reason: string;
   // Only an upcoming booked appointment can be cancelled or moved (A-007)
   canChange: boolean;
 }
@@ -71,6 +80,7 @@ export class AppointmentsStore {
       .map((appointment) => ({
         appointment,
         when: formatWhen(appointment.startsAt, timezone),
+        reason: reasonText(appointment),
         canChange: appointment.status === 'booked' && new Date(appointment.startsAt).getTime() > now,
       }));
   });
@@ -143,7 +153,7 @@ export class AppointmentsStore {
     this.#cancellingId.set(id);
     try {
       const updated = await this.#api.cancel(id, checked.data.reason ?? '');
-      this.#appointments.update((list) => list.map((x) => (x._id === id ? { ...x, status: updated.status } : x)));
+      this.#appointments.update((list) => list.map((x) => (x._id === id ? { ...x, status: updated.status, cancelReason: updated.cancelReason } : x)));
       return true;
     } catch (err) {
       this.#error.set({ ...toAppError(err), temporary: false }); // pressing the same button again is the retry

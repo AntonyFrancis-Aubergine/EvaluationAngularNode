@@ -7,6 +7,7 @@
         <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Patient</th>
       }
       <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Status</th>
+      <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold">Reason</th>
       <th scope="col" class="border-b border-line px-3 py-2.5 text-left font-semibold"><span class="sr-only">Actions</span></th>
     </tr>
   </thead>
@@ -21,6 +22,7 @@
           <td class="border-b border-line px-3 py-2.5 align-top">{{ row.appointment.patient.name }}</td>
         }
         <td class="border-b border-line px-3 py-2.5 align-top">{{ row.appointment.status }}</td>
+        <td data-column="reason" class="max-w-xs border-b border-line px-3 py-2.5 align-top break-words">{{ row.reason }}</td>
         <td class="border-b border-line px-3 py-2.5 align-top">
           @if (row.canChange) {
             <div class="flex flex-wrap items-start gap-2">
@@ -36,7 +38,7 @@
       @if (reschedule(); as panel) {
         @if (panel.id === row.appointment._id) {
           <tr>
-            <td [attr.colspan]="showPatient() ? 5 : 4" class="border-b border-line px-3 py-2.5">
+            <td [attr.colspan]="showPatient() ? 6 : 5" class="border-b border-line px-3 py-2.5">
               <app-reschedule-panel
                 [view]="panel"
                 (dateChange)="rescheduleDate.emit($event)"
@@ -51,7 +53,7 @@
       }
     } @empty {
       <tr>
-        <td colspan="5" class="px-3 py-2.5 text-sm text-muted">No appointments yet. <a routerLink="/book" class="text-accent underline">Book one</a>.</td>
+        <td [attr.colspan]="showPatient() ? 6 : 5" class="px-3 py-2.5 text-sm text-muted">No appointments yet. <a routerLink="/book" class="text-accent underline">Book one</a>.</td>
       </tr>
     }
   </tbody>

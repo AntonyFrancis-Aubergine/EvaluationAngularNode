@@ -169,6 +169,60 @@ describe('AppointmentsComponent', () => {
     });
   });
 
+  // The reasons are private to the patient and staff (rule 7); the list shows both, so neither side has to remember them.
+  describe('reasons', () => {
+    const listUrl = `${environment.apiUrl}/appointments`;
+    const reasonCells = (page: HTMLElement) =>
+      [...page.querySelectorAll('tbody tr')].map((row) => row.querySelector('[data-column="reason"]')?.textContent?.trim());
+
+    async function showList(appointments: Appointment[]) {
+      const fixture = TestBed.createComponent(AppointmentsComponent);
+      const http = TestBed.inject(HttpTestingController);
+      await settle(fixture);
+      http.expectOne(listUrl).flush(appointments);
+      await settle(fixture);
+      return { fixture, http, page: fixture.nativeElement as HTMLElement };
+    }
+
+    it('shows the visit reason of a booked appointment under a Reason column, and a dash when there is none', async () => {
+      const { page } = await showList([booked, { ...booked, _id: 'a2', reason: '', startsAt: '2030-01-02T05:30:00.000Z' }]);
+
+      expect([...page.querySelectorAll('th')].map((th) => th.textContent?.trim())).toContain('Reason');
+      expect(reasonCells(page)).toEqual(['Follow-up', '—']);
+    });
+
+    it('shows why an appointment was cancelled, or just Cancelled when no reason was given', async () => {
+      const { page } = await showList([
+        { ...booked, _id: 'a2', status: 'cancelled', cancelReason: 'Moved away' },
+        { ...booked, _id: 'a3', status: 'cancelled', startsAt: '2030-01-03T05:30:00.000Z' },
+      ]);
+
+      expect(reasonCells(page)).toEqual(['Cancelled: Moved away', 'Cancelled']);
+    });
+
+    it('shows the reason that was just typed after a cancel', async () => {
+      const { fixture, http, page } = await showList([booked]);
+      buttonWith(page, 'Cancel…')!.click();
+      await settle(fixture);
+      const input = page.querySelector<HTMLInputElement>('input[aria-label="Reason for cancelling"]')!;
+      input.value = 'Feeling better';
+      input.dispatchEvent(new Event('input'));
+      buttonWith(page, 'Cancel appointment')!.click();
+
+      http.expectOne(`${listUrl}/a1/cancel`).flush({ ...booked, status: 'cancelled', cancelReason: 'Feeling better' });
+      await settle(fixture);
+
+      expect(reasonCells(page)).toEqual(['Cancelled: Feeling better']);
+    });
+
+    it('shows a reason as plain text, never as markup', async () => {
+      const { page } = await showList([{ ...booked, reason: '<b>bold</b><img src=x>' }]);
+
+      expect(reasonCells(page)).toEqual(['<b>bold</b><img src=x>']);
+      expect(page.querySelector('tbody b, tbody img')).toBeNull();
+    });
+  });
+
   // B1: the "Reschedule…" action picks a new free time and moves the appointment, which keeps its id.
   describe('rescheduling', () => {
     const listUrl = `${environment.apiUrl}/appointments`;

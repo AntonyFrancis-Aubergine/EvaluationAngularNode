@@ -93,6 +93,9 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - What could the response leak? The same fields as cancel.
 **Status:** Done
 
+### Reasons in the appointments list
+- [x] The list shows the visit reason, and why a cancelled appointment was cancelled, to the patient (their own rows) and to staff; the reason is shown as plain text, and a cancel shows the typed reason at once → `appointments.component.spec.ts › "reasons"` (4 specs, failed before the change; mutations: no `cancelReason` kept, `innerHTML`, cancelled rows showing the visit reason). The API already returned both fields.
+
 ---
 
 ## Next

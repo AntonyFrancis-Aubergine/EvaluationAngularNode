@@ -65,7 +65,7 @@ src/
 ## How it works
 
 - **Login:** the token and the user are kept in `localStorage` (`clinicslot.token` and `clinicslot.user`). The interceptor sends the token on every request and logs the user out when the API answers 401.
-- **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot; a patient's date picker stops 30 clinic days ahead, staff have no limit. `appointments` lists appointments, cancels upcoming ones, and moves them ("Reschedule…": pick a day and one of the doctor's free times; a taken slot shows "That slot has just been taken." and the appointment keeps its time), and refreshes itself every 15 seconds while the page is open (it stops when you leave, and keeps trying after an error).
+- **Pages:** `book` lets a patient (or staff, for a patient) pick a doctor, a day and a free slot; a patient's date picker stops 30 clinic days ahead, staff have no limit. `appointments` lists appointments with a Reason column (the visit reason, or "Cancelled: <why>"; shown to the patient and to staff, rule 7), cancels upcoming ones, and moves them ("Reschedule…": pick a day and one of the doctor's free times; a taken slot shows "That slot has just been taken." and the appointment keeps its time), and refreshes itself every 15 seconds while the page is open (it stops when you leave, and keeps trying after an error).
 - **Times:** the booking screen shows clinic time (Asia/Kolkata). Every other screen shows the user's profile time zone: the appointments store formats each time with `formatWhen` in `core/format-time.ts` (the date pipe cannot take zone names). A new screen that shows a time must do the same.
 
 ## Notes for working in this code
