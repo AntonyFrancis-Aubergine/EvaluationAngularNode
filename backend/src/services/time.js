@@ -1,2 +1,2 @@
-// Kept because the brief says reviewers' tooling imports this path. The code is in time.ts (D-021).
+// Kept because the README that came with the task says reviewers' tooling imports this path. The code is in time.ts (D-017).
 export * from './time.ts';

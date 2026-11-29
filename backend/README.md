@@ -28,7 +28,7 @@ Read from `.env` (copied from `.env.example`) or from the real environment. Node
 | `MONGO_URL` | The development database | `mongodb://127.0.0.1:27017/clinicslot?replicaSet=rs0&directConnection=true` |
 | `MONGO_URL_TEST` | The database the tests use | `…/clinicslot_test?replicaSet=rs0&directConnection=true` |
 | `JWT_SECRET` | Signing login tokens | none: it is required. The server refuses to start without it, except under `NODE_ENV=test`. With `NODE_ENV=production` it also refuses the `.env.example` value `change-me`. |
-| `CLINIC_TZ` | The clinic's time zone. It is fixed: API times are converted with a +05:30 offset (D-020), so the server refuses to start with any value other than `Asia/Kolkata`. | `Asia/Kolkata` |
+| `CLINIC_TZ` | The clinic's time zone. It is fixed: API times are converted with a +05:30 offset (D-016), so the server refuses to start with any value other than `Asia/Kolkata`. | `Asia/Kolkata` |
 | `CORS_ORIGIN` | The one browser origin allowed to call the API | `http://localhost:4200` |
 
 ## Scripts
@@ -77,7 +77,7 @@ Dates are `YYYY-MM-DD` and times are `HH:mm`, both in the clinic's local time (A
 
 A Postman collection with every endpoint and its failure cases is in [`../api-collection`](../api-collection) (how to run it is in its README).
 
-Every request body and query is checked against a contract in the [`clinicslot-shared`](../shared) package (`import { bookBody } from 'clinicslot-shared'`) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same package is used by the Angular app (D-024).
+Every request body and query is checked against a contract in the [`clinicslot-shared`](../shared) package (`import { bookBody } from 'clinicslot-shared'`) before the service runs; a bad one is a 400 `VALIDATION` with a message that names the field, and fields a contract does not name are dropped. The same package is used by the Angular app (D-019).
 
 ## Layout
 
@@ -92,8 +92,18 @@ src/
   seed.ts          the demo data
   express.d.ts     types only: adds req.user to Express's Request
   models/          Mongoose models: User, Doctor, Appointment, Notification, Waitlist
-  services/        the rules and all database access. For appointments: booking-rules.ts (the rules, no database), booking.ts (the guarded write),
-                   appointments.ts (the use cases), promotion.ts (a freed slot goes to the waitlist), notifications.ts (D-034)
+  services/        the rules and all database access (D-029):
+    actor.ts         Actor (who is asking) and isStaff
+    booking-rules.ts the booking rules, no database: slot grid, booking window, the limit of 3
+    booking.ts       the guarded write: writeBooking, runBooking (one transaction), bookSlot
+    appointments.ts  the appointment use cases: book, list, get, cancel, reschedule, change the reason
+    promotion.ts     a freed slot goes to the earliest waitlist entry that can take it
+    waitlist.ts      join, list and leave the waitlist
+    notifications.ts notifyPatient, and list, count and mark notifications read
+    availability.ts  a doctor's slots for one or more days
+    doctors.ts       the doctor search
+    users.ts         profile updates
+    time.ts          clinic-time conversion (time.js re-exports it)
   routes/          thin routers: path, middleware, one service call
   middleware/      authenticate, requireRole, error handling
 tests/             Vitest and Supertest, against a real MongoDB
@@ -103,7 +113,7 @@ scripts/           stress-booking.js, a check for double booking (see scripts/RE
 ## Notes
 
 - Imports use explicit `.ts` extensions, because Node runs the files directly. `clinicslot-shared` is a `file:../shared` dependency (a link, no copy), and `npm install` here also installs its own dependency (the `postinstall` script), and `npm run lint` checks it too.
-- Strict TypeScript is on. The decisions behind the TypeScript setup, and the few places that need a type assertion, are in D-014 in [DECISIONS.md](../DECISIONS.md).
-- The brief says reviewers import `src/app.js` and `src/db.js` (and the original tests also used the models and `services/time`). Those paths are one-line re-exports of the `.ts` files (`src/app.js`, `src/db.js`, `src/models/*.js`, `src/services/time.js`), so `import` and `require('./src/app.js')` both work in plain Node, and `tests/stable-surface.test.js` guards them (D-021). New code imports the `.ts` files directly. The package is `"type": "module"`, so a CommonJS `.js` test file will not run in it.
-- Booking, rescheduling and waitlist promotion go through one guarded write, `writeBooking` in `services/booking.ts` (`bookSlot` runs it in its own transaction; D-022, D-028, D-032): a transaction that first writes the patient's and the doctor's records, plus a unique index on booked `(doctor, startsAt)`. `connect()` builds the indexes before the server starts, so a database that already holds two booked appointments for the same doctor and start time stops at startup with the index error; cancel one of each pair and start again.
+- Strict TypeScript is on. The decisions behind the TypeScript setup, and the few places that need a type assertion, are in D-012 in [DECISIONS.md](../DECISIONS.md).
+- The README that came with the task says reviewers import `src/app.js` and `src/db.js` (and the original tests also used the models and `services/time`). Those paths are one-line re-exports of the `.ts` files (`src/app.js`, `src/db.js`, `src/models/*.js`, `src/services/time.js`), so `import` and `require('./src/app.js')` both work in plain Node, and `tests/stable-surface.test.js` guards them (D-017). New code imports the `.ts` files directly. The package is `"type": "module"`, so a CommonJS `.js` test file will not run in it.
+- Booking, rescheduling and waitlist promotion go through one guarded write, `writeBooking` in `services/booking.ts` (`runBooking` runs a step in one transaction and turns a duplicate-key error into 409 `SLOT_TAKEN`; `bookSlot` is a booking in its own transaction; D-018, D-023, D-027): a transaction that first writes the patient's and the doctor's records, plus a unique index on booked `(doctor, startsAt)`. `connect()` builds the indexes before the server starts, so a database that already holds two booked appointments for the same doctor and start time stops at startup with the index error; cancel one of each pair and start again.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

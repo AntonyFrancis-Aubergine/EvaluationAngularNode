@@ -55,7 +55,7 @@ describe('AppComponent', () => {
     expect(who.textContent).toContain('patient');
   });
 
-  // B3: patients get a bell in the header with the unread count (polled, D-029); staff never receive notifications.
+  // B3: patients get a bell in the header with the unread count (polled, D-024); staff never receive notifications.
   describe('notification bell', () => {
     const countUrl = `${environment.apiUrl}/notifications/unread-count`;
     const listUrl = `${environment.apiUrl}/notifications`;

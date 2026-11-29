@@ -37,4 +37,4 @@ A transaction alone is **not** enough: two transactions that insert different do
 - **A database restored from a backup without the index**, or one that already has duplicates: the server stops at startup; cancel one of each pair, then start again.
 - **A new booking path that does not use `writeBooking` or `bookSlot`** would skip all the guards. Reschedule and the waitlist promotion already use them.
 
-The reasoning behind the choices is in D-022 in `DECISIONS.md`.
+The reasoning behind the choices is in D-018 in `DECISIONS.md`.

@@ -10,7 +10,7 @@ import UserTs from '../src/models/User.ts';
 import * as timeJs from '../src/services/time.js';
 
 // The brief lists what the reviewers' tooling relies on: src/app.js exports createApp(), src/db.js exports
-// connect(url) and disconnect(), and the User, Doctor and Appointment models keep their names (D-021).
+// connect(url) and disconnect(), and the User, Doctor and Appointment models keep their names (D-017).
 describe('the stable surface the brief names', () => {
   test('src/app.js exports createApp, and it is the same function as in app.ts', () => {
     expect(typeof appJs.createApp).toBe('function');

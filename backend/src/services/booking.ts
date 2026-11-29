@@ -1,6 +1,6 @@
 // The one guarded write every booking, every reschedule and every waitlist promotion goes through, so rules 5 and 8 hold for
-// simultaneous requests (D-022). It knows nothing about notifications or the waitlist: whoever calls it adds those, in the same
-// transaction (D-031, D-032).
+// simultaneous requests (D-018). It knows nothing about notifications or the waitlist: whoever calls it adds those, in the same
+// transaction (D-026, D-027).
 import mongoose from 'mongoose';
 import type { ClientSession, HydratedDocument, Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
@@ -39,7 +39,7 @@ export async function writeBooking(booking: Booking, session: ClientSession): Pr
   await User.updateOne({ _id: booking.patientId }, { $currentDate: { updatedAt: true } }, { session });
 
   // Writing the doctor's record too queues up every booking for this doctor, so the overlap check below is reliable
-  // for any start times, not only the same one. The unique index stays as the backstop (gap closed in D-022).
+  // for any start times, not only the same one. The unique index stays as the backstop (gap closed in D-018).
   await Doctor.updateOne({ _id: booking.doctorId }, { $currentDate: { updatedAt: true } }, { session });
 
   // Upcoming means booked and not started yet: cancelled and past appointments do not count (rule 5).

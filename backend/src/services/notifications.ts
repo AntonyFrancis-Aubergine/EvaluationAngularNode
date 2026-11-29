@@ -10,7 +10,7 @@ import { formatInZone } from './time.ts';
 // What the API returns for a notification: exactly these fields (never the user or the version key).
 const PUBLIC_FIELDS = 'type message appointment read createdAt';
 
-// Writes a notification for an appointment's patient, inside the transaction of the change it tells about (D-031), so a
+// Writes a notification for an appointment's patient, inside the transaction of the change it tells about (D-026), so a
 // patient is never cancelled or moved without being told, and never told about a change that did not happen.
 // The time in the text is written in the patient's profile time zone as it is now (A-009).
 export async function notifyPatient(

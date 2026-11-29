@@ -45,7 +45,7 @@ const started = () => {
 };
 
 // Makes every write to the notifications collection fail inside the database itself, so a test can show that a
-// cancel or move whose notification cannot be written does not happen either (D-031).
+// cancel or move whose notification cannot be written does not happen either (D-026).
 async function refuseNotificationWrites() {
   const { db } = mongoose.connection;
   if ((await db.listCollections({ name: 'notifications' }).toArray()).length === 0) await db.createCollection('notifications');
@@ -163,7 +163,7 @@ describe('notifications are written (B3)', () => {
     });
   });
 
-  describe('written together with the change (D-031)', () => {
+  describe('written together with the change (D-026)', () => {
     afterEach(allowNotificationWrites);
 
     test('a staff cancel whose notification cannot be written does not happen: the appointment stays booked', async () => {

@@ -63,7 +63,7 @@ describe('simultaneous bookings (rules 5 and 8)', () => {
   });
 
   // The unique index only knows the same start time. Two overlapping bookings with different start times can only
-  // arise if a doctor's slot length changed, so this calls bookSlot with explicit times (D-022).
+  // arise if a doctor's slot length changed, so this calls bookSlot with explicit times (D-018).
   test('overlapping bookings with different start times cannot both succeed', async () => {
     const overlap = (day, startsAt, endsAt, patient) =>
       bookSlot({ doctorId: people.doctor._id, patientId: patient._id, createdBy: patient._id, startsAt, endsAt, reason: '' });

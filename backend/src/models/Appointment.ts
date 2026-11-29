@@ -38,7 +38,7 @@ const appointmentSchema = new mongoose.Schema<IAppointment, AppointmentModel>(
   { timestamps: true },
 );
 
-// One booked appointment per doctor and start time, enforced by the database itself (rule 8, D-022).
+// One booked appointment per doctor and start time, enforced by the database itself (rule 8, D-018).
 // The name is explicit because the earlier, non-unique index on the same keys already exists in older databases.
 appointmentSchema.index(
   { doctor: 1, startsAt: 1 },

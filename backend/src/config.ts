@@ -17,7 +17,7 @@ if (nodeEnv === 'production' && jwtSecret === PLACEHOLDER_SECRET) {
   throw new Error('JWT_SECRET is still the placeholder from .env.example. Set a real secret before running in production.');
 }
 
-// The clinic is fixed at Asia/Kolkata: time.ts converts with a fixed +05:30 offset (D-020). CLINIC_TZ stays in .env.example,
+// The clinic is fixed at Asia/Kolkata: time.ts converts with a fixed +05:30 offset (D-016). CLINIC_TZ stays in .env.example,
 // but any other value would silently bring back the rule 3 bug, so the server refuses to start with it.
 const CLINIC_TZ = 'Asia/Kolkata';
 if (process.env.CLINIC_TZ && process.env.CLINIC_TZ !== CLINIC_TZ) {

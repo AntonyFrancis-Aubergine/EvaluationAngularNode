@@ -29,7 +29,7 @@ npm run check                        # frontend lint, tests, then the production
 
 The API collection (Postman, every endpoint with its failure cases) is in [`api-collection/`](api-collection/README.md): seed, start the API, then run it.
 
-**No Docker?** A local MongoDB run as a single-node replica set named `rs0` works too (transactions need a replica set). In `mongod.conf` set `replication:` / `replSetName: rs0`, restart `mongod`, and run once `mongosh --eval "rs.initiate({_id:'rs0', members:[{_id:0, host:'localhost:27017'}]})"`. The URLs in `.env.example` already use `directConnection=true`. The project was run this way (a local MongoDB 9), because Docker was not available; `docker-compose.yml` pins `mongo:7` (D-009).
+**No Docker?** A local MongoDB run as a single-node replica set named `rs0` works too (transactions need a replica set). In `mongod.conf` set `replication:` / `replSetName: rs0`, restart `mongod`, and run once `mongosh --eval "rs.initiate({_id:'rs0', members:[{_id:0, host:'localhost:27017'}]})"`. The URLs in `.env.example` already use `directConnection=true`. The project was run this way (a local MongoDB 9), because Docker was not available; `docker-compose.yml` pins `mongo:7` (D-007).
 
 Decisions and trade-offs are in [DECISIONS.md](DECISIONS.md). The rules for working in this repository are in [AGENTS.md](AGENTS.md), and the task list and the known-defect backlog are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -57,47 +57,73 @@ These are the rules the product is supposed to follow. Where the code disagrees 
 
 ## Your tasks
 
-### Part A: fix what's broken
+These follow `docs/problem_statement.md`, the authoritative brief.
 
-The app has bugs in both the backend and the frontend, including security, data-integrity and performance problems. Find and fix as many as you can.
+### Part A: stabilise the existing code
 
-- For each bug, commit a test that fails because of it, then the fix in a separate commit.
-- Don't assume the existing tests are right.
-- Record each bug in `FINDINGS.md`: what it is, where, its impact, how you found it, and how you fixed it.
+The repository has defects across the backend, the frontend and the tests; how many and where is not given. For each defect:
 
-### Part B: build three features
+1. Reproduce it and describe the symptom a user would see.
+2. Write a test that fails because of it, **before** fixing it. (For a frontend-only defect, a clear written reproduction is acceptable.)
+3. Fix the root cause, not the symptom.
+4. Commit the test and the fix separately, so the order shows in the git history.
 
-Build each feature end to end: API and Angular UI. The API shapes below are fixed, because our tooling depends on them.
+Record each defect in `FINDINGS.md` at the repository root, one entry per defect: `### <Short title>`, then the bullets **Symptom** (what a user sees), **Root cause** (what is actually wrong, with file and line), **Fix** (what changed and why this approach) and **Verified by** (test name, or manual steps). Two optional bullets follow when they apply: **Existing data** (what to do about documents already in the database) and **Test changes** (an existing test that was changed or deleted, and why; existing tests are not guaranteed to be correct).
 
-**1. Reschedule**
+### Part B: new features
+
+Build each feature end to end: API and Angular UI. The API shapes are fixed, because the reviewers' tooling depends on them.
+
+**B1. Reschedule**
 - `POST /api/appointments/:id/reschedule` with `{ "date": "2026-12-01", "time": "10:30" }` returns `200` and the updated appointment.
-- The appointment keeps its id and moves to the new time. Every booking rule applies to the new time.
-- If the new slot is taken, return `409` and leave the appointment unchanged. The patient must never lose their original slot because a move failed.
+- The appointment keeps its id and moves to the new time. Every business rule applies to the new time.
+- If the new slot is taken, return `409` and leave the appointment unchanged. A patient must never lose their original slot because a move failed.
 - UI: a "Reschedule" action on the appointments page that lets the user pick a new free time.
 
-**2. Waitlist**
+**B2. Waitlist**
 - `POST /api/waitlist` with `{ "doctorId", "date" }` returns `201`. Patients only. Joining the same doctor and date twice is an error.
-- `GET /api/waitlist` lists the caller's own entries. `DELETE /api/waitlist/:id` removes one of the caller's entries.
-- Whenever a booked slot is freed (cancelled or rescheduled away), it goes automatically to the earliest waitlist entry for that doctor and date whose patient can still take it, without breaking any rule above. That patient gets the appointment and a notification, and their entry is removed.
-- UI: when a day has no free times, offer "Join waitlist". Show and remove entries.
+- `GET /api/waitlist` lists the caller's own entries, and `DELETE /api/waitlist/:id` removes one of them.
+- Whenever a booked slot is freed (cancelled or rescheduled away), it goes automatically to the earliest waitlist entry for that doctor and date whose patient can still take it without breaking any rule above. That patient gets the appointment and a notification, and their entry is removed.
+- UI: when a day has no free times, offer "Join waitlist", and let the patient see and remove their entries.
 
-**3. Notifications**
+**B3. Notifications**
 - Patients are notified when staff cancel or reschedule their appointment, and when the waitlist books them in. Types: `appointment_cancelled`, `appointment_rescheduled`, `waitlist_promoted`.
-- `GET /api/notifications` returns the caller's notifications, newest first. Each item has `_id`, `type`, `message`, `appointment`, `read` and `createdAt`.
-- `GET /api/notifications/unread-count` returns `{ "count": n }`.
-- `POST /api/notifications/:id/read` marks one as read. `POST /api/notifications/read-all` marks them all.
-- UI: a bell in the header with the unread count, and a list where items can be marked as read.
+- `GET /api/notifications` returns the caller's notifications, newest first. Each has `_id`, `type`, `message`, `appointment`, `read` and `createdAt`.
+- `GET /api/notifications/unread-count` returns `{ "count": n }`. `POST /api/notifications/:id/read` marks one as read, and `POST /api/notifications/read-all` marks them all.
+- UI: a bell in the header with the unread count; clicking it lists the notifications and lets the user mark them as read.
 
-### Part C: write it up
+**B4. Tests**
+- Backend tests for every business rule above, including the concurrency rule (rule 8).
+- Component tests for the Angular features you build.
+- The test suites must pass with `npm test` in both `backend/` and `frontend/`.
 
-- `DECISIONS.md`: the important decisions and trade-offs you made, and what you would do with more time. Include a short note on how you used AI tools, if you did.
+### Deliverables
+
+- The repository with your changes on a branch named `submission/<your-name>`, with incremental commits (not one giant commit at the end). Leave `main` untouched.
+- `FINDINGS.md`: Part A.
+- `DECISIONS.md`: every assumption or judgement call, especially where the instructions were ambiguous, plus a short note on how you used AI tools.
 - An API collection (Postman or Bruno) in `api-collection/` covering every endpoint, including failure cases.
+- An updated `README.md` if setup changed.
+
+## Use of AI tools
+
+Any AI tools are allowed; treat them like a colleague you can ask questions. In the live session you will be asked to explain any part of the code, modify it and debug it while the reviewers watch. You are judged on your understanding of the code you submit, not on how much of it there is: something you can't explain counts against you.
+
+## What we look for
+
+- Do you find the real problems, and understand why they happen?
+- Do your fixes hold up under edge cases, concurrent requests and existing data?
+- Is the code structured so someone else can work on it after you?
+- Do you test the risky logic, not the easy parts?
+- When something is unclear, do you ask, or make a reasonable decision and write it down?
 
 ## Please keep these stable
 
+This list is from the README that came with the task (first commit 45cd5a0).
+
 Our review tooling relies on them:
 
-- `backend/src/app.js` exports `createApp()`, and `backend/src/db.js` exports `connect(url)` and `disconnect()`. (The backend is now TypeScript: the code is in `backend/src/app.ts` and `backend/src/db.ts`, and `app.js` and `db.js` re-export them, as do the model files and `services/time.js`. See D-021 in [DECISIONS.md](DECISIONS.md).)
+- `backend/src/app.js` exports `createApp()`, and `backend/src/db.js` exports `connect(url)` and `disconnect()`. (The backend is now TypeScript: the code is in `backend/src/app.ts` and `backend/src/db.ts`, and `app.js` and `db.js` re-export them, as do the model files and `services/time.js`. See D-017 in [DECISIONS.md](DECISIONS.md).)
 - The `User`, `Doctor` and `Appointment` models keep their names and existing fields. You may add fields, models and files.
 - The environment variables in `.env.example`.
 - Existing endpoints and the error format `{ "error": { "code", "message" } }`.

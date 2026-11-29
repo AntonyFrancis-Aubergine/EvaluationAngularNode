@@ -125,7 +125,7 @@ async function rescheduleAppointment(actor: Actor, id: string, body: RescheduleB
 
 // Changes an appointment that is still upcoming (booked and not started yet) in one conditional write, so two requests at the
 // same moment cannot both succeed. When nothing matched, a second read says why (A-007). The write and `afterChange` (the
-// notification and the waitlist, D-031, D-032) are one transaction: both happen or neither does.
+// notification and the waitlist, D-026, D-027) are one transaction: both happen or neither does.
 async function changeUpcoming(
   actor: Actor,
   id: string,

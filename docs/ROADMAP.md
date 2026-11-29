@@ -10,22 +10,29 @@ milestones stay at one paragraph until they become active.
 | Milestone | Shipped | Date |
 |---|---|---|
 | M0 — Existing app | The app as received (tag `baseline-original`): login (JWT), doctor list and search, per-day availability, booking by patients and by staff for a patient, appointment list, cancel with reason, edit visit reason. | 2026-11-28 |
+| M1 — Stabilise the existing app | The foundation (checks, secret and `.env` handling), privacy, and the Part A rules and slices: every defect fixed test first and recorded in `FINDINGS.md`. | 2026-11-28 |
+| M2 — Reschedule | `POST /api/appointments/:id/reschedule`, atomic and subject to every booking rule, with a "Reschedule…" panel on the appointments page. | 2026-11-29 |
+| M3 — Notifications | Patients are notified when staff cancel or move an appointment, with a bell in the header (count, list, mark one, mark all). | 2026-11-29 |
+| M4 — Waitlist | Patients join the waitlist for a full day, and a freed slot goes to the oldest entry that can still take it. | 2026-11-29 |
+| M4b — Review of Part B | Seven weaknesses decided and the relevant ones fixed, test first. | 2026-11-29 |
+| M5a — API collection | A Postman v3 collection of all 20 endpoints with failure cases: 132 requests, 267 assertions, 0 failed. | 2026-11-29 |
+| R1 — Split the appointment service and store | The appointment service and store split by responsibility with no behaviour change (D-029). | see its entry |
 
 ### Migration evidence
 One line per decision: what was checked. The choices are in the matching D-number in `DECISIONS.md`; the test counts are in the commits.
 - **D-004 (one major at a time):** the Angular 20 step only added generator defaults to `angular.json`; the optional migrations were skipped.
-- **D-007 (Express 5):** no code changes were needed. The same requests through the real app on Express 4 and Express 5 (including failures: no body, malformed JSON, bad ids, repeated query keys) gave identical statuses and response shapes.
-- **D-009 (MongoDB):** a transaction on Mongoose 9 works, against a local MongoDB 9.0.8 run as a single-node replica set. `docker-compose.yml` pins `mongo:7` and was not run (Docker is not installed on this machine).
-- **D-010 (frontend Vitest):** one small TestBed spec proved the runner, TestBed and zone.js work, and it fails when an assertion is wrong. The step removed Karma, Jasmine and `istanbul-lib-instrument`, and added jsdom.
-- **D-011 (zoneless):** the initial bundle went from 322 kB to 284 kB. A spec with the real app providers failed with zone.js before the change and passes after it.
-- **D-012 (backend Vitest, and the Jest flag it removed):** after the Mongoose 9 upgrade every test failed under Jest until `--experimental-vm-modules` was added (the MongoDB driver loads its `os` adapter with a dynamic `import()`). With Vitest zero lines changed under `backend/tests` and `backend/src`, and the tests kept their names. Changing the patient limit from 3 to 4 failed the limit test, so the suite can fail. One visible change from Mongoose 9: for an over-long value the validation message shortens the echoed value; status and error code are the same.
-- **D-013 (ES modules):** mechanical edits only; each replacement was checked to match exactly once, and no assertion changed. The real server answered and the seed ran against a throwaway database (dropped).
-- **D-014 (TypeScript):** the runtime code is identical to the old JavaScript: types erased with Node's own stripper and compared with the earlier files, ignoring comments and whitespace. `tsc` shows 0 errors and fails on real mistakes. The real server answered, and `npm start`, `npm run dev` and `npm run seed` ran. Six type assertions were needed (each commented in the code).
-- **D-016 (`npm run check`, lint, secret, dotenv):** `check` fails at every stage and passes again after each temporary break was undone (a type error stops it at `tsc`, a changed limit fails a test, a type error in the frontend fails the build). Lint rejects a throwaway file with `any`, `==` and a type imported as a value. Real starts from a clean environment: no secret exits 1, the placeholder in production exits 1, the placeholder in development starts, a `.env` in the working directory sets the port, the real environment beats the file. Node's parser read the real `.env` to the same values as `dotenv`.
+- **D-006 (Express 5):** no code changes were needed. The same requests through the real app on Express 4 and Express 5 (including failures: no body, malformed JSON, bad ids, repeated query keys) gave identical statuses and response shapes.
+- **D-007 (MongoDB):** a transaction on Mongoose 9 works, against a local MongoDB 9.0.8 run as a single-node replica set. `docker-compose.yml` pins `mongo:7` and was not run (Docker is not installed on this machine).
+- **D-008 (frontend Vitest):** one small TestBed spec proved the runner, TestBed and zone.js work, and it fails when an assertion is wrong. The step removed Karma, Jasmine and `istanbul-lib-instrument`, and added jsdom.
+- **D-009 (zoneless):** the initial bundle went from 322 kB to 284 kB. A spec with the real app providers failed with zone.js before the change and passes after it.
+- **D-010 (backend Vitest, and the Jest flag it removed):** after the Mongoose 9 upgrade every test failed under Jest until `--experimental-vm-modules` was added (the MongoDB driver loads its `os` adapter with a dynamic `import()`). With Vitest zero lines changed under `backend/tests` and `backend/src`, and the tests kept their names. Changing the patient limit from 3 to 4 failed the limit test, so the suite can fail. One visible change from Mongoose 9: for an over-long value the validation message shortens the echoed value; status and error code are the same.
+- **D-011 (ES modules):** mechanical edits only; each replacement was checked to match exactly once, and no assertion changed. The real server answered and the seed ran against a throwaway database (dropped).
+- **D-012 (TypeScript):** the runtime code is identical to the old JavaScript: types erased with Node's own stripper and compared with the earlier files, ignoring comments and whitespace. `tsc` shows 0 errors and fails on real mistakes. The real server answered, and `npm start`, `npm run dev` and `npm run seed` ran. Six type assertions were needed (each commented in the code).
+- **D-013 (`npm run check`, lint, secret, dotenv):** `check` fails at every stage and passes again after each temporary break was undone (a type error stops it at `tsc`, a changed limit fails a test, a type error in the frontend fails the build). Lint rejects a throwaway file with `any`, `==` and a type imported as a value. Real starts from a clean environment: no secret exits 1, the placeholder in production exits 1, the placeholder in development starts, a `.env` in the working directory sets the port, the real environment beats the file. Node's parser read the real `.env` to the same values as `dotenv`.
 
 ---
 
-## Active: M1 — Stabilise the existing app
+## Milestone M1 — Stabilise the existing app (done)
 
 **User story:** As the clinic, I can rely on login, booking, cancelling and viewing appointments to follow every business rule, so that "things go wrong sometimes" stops and the new features can be built on it.
 
@@ -64,14 +71,14 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 - [x] **Rule 3: Clinic time in, profile time out** — done, 2 defects (tests: `time.test.js`, `appointments.component.spec.ts`)
 - [x] **Rule 2: Working hours and slots** — done, 2 defects (tests: `slots.test.js`)
 - [x] **Rule 4: Back-to-back appointments are allowed** — done, 1 defect, including the corrected existing test (tests: `overlap.test.js`)
-- [x] **Rules 5 + 8: Upcoming limit and no double booking** — done, 3 defects, one atomic booking write (D-022; tests: `limits.test.js`, `concurrency.test.js`, `npm run stress`)
+- [x] **Rules 5 + 8: Upcoming limit and no double booking** — done, 3 defects, one atomic booking write (D-018; tests: `limits.test.js`, `concurrency.test.js`, `npm run stress`)
 - [x] **Rule 6: Booking window** — done, 2 defects (A-004; tests: `window.test.js`, `book.component.spec.ts`)
-- [x] **Slice 1 — Rule 1: roles and sessions** — done, 3 defects: a user changes only their own name, email and time zone, expired tokens are refused, `// public` on the open routes (A-005; tests: `roles.test.js`, `profile.test.js`, `auth.test.js`)
+- [x] **Slice 1 — Rule 1: roles and sessions** — done, 3 defects: a user changes only their own name, email and time zone; expired tokens are refused; a duplicate email gives 409 and an unknown time zone 400 (A-005; tests: `roles.test.js`, `profile.test.js`, `auth.test.js`). The `// public` markers on open routes came with the same commit (ace2258) as a convention, not a defect, so they are not counted.
 - [x] **Slice 2 — Input checks at the edge** — done, 5 defects: doctor search takes escaped text only, `days` is 1 to 31, a bad or missing id gives 400, an impossible date gives 400, a doctor's `workEnd` must be after `workStart` (A-006; tests: `input.test.js`)
 - [x] **Slice 3 — Appointment lifecycle** — done, 4 defects: cancel is one conditional update, no cancel or edit once started, free slots treat any overlap as taken, the clinic zone is fixed (A-007; tests: `lifecycle.test.js`, `availability.test.js`, `config.test.js`)
-- [x] **Shared Zod contracts** — the `clinicslot-shared` package holds the request schemas and limits for both apps (D-024; tests: `contracts.test.js` and the frontend checks before sending)
+- [x] **Shared Zod contracts** — the `clinicslot-shared` package holds the request schemas and limits for both apps (D-019; tests: `contracts.test.js` and the frontend checks before sending)
 - [x] **Slice 4 — Frontend** — done, 4 defects: polling stops when the page is left and survives errors, only the latest slot answer is used, Cancel is not offered for started appointments and a second click is ignored, a failed patients request shows its error, a damaged saved user no longer breaks startup (tests: `appointments.component.spec.ts`, `book.store.spec.ts`, `auth.service.spec.ts`; checked in a real browser too)
-- [x] **Frontend refactor (before Part B)** — OnPush, a store per page, Promises, reactive forms, templates in `.html` files, Retry for temporary errors, `returnUrl` after login, and Tailwind CSS 4; the behaviour is unchanged (D-025, D-026, D-027). The failing specs are in commit `fde1b3a`, the refactor is the commit after it. Checked in a real browser (login, book, cancel, Retry with the API stopped, the staff view).
+- [x] **Frontend refactor (before Part B)** — OnPush, a store per page, Promises, reactive forms, templates in `.html` files, Retry for temporary errors, `returnUrl` after login, and Tailwind CSS 4; the behaviour is unchanged (D-020, D-021, D-022). The failing specs are in commit `fde1b3a`, the refactor is the commit after it. Checked in a real browser (login, book, cancel, Retry with the API stopped, the staff view).
 - Left for later: booking locks use `updatedAt`, the old non-unique index stays in existing databases, a login rate limit, some tests that assert less than they could.
 
 ## Part B
@@ -88,7 +95,7 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 **Real server:** against a throwaway database (dropped): book, 409 on a taken slot with the appointment unchanged, a free slot, 404 for another patient, staff beyond 30 days, patient beyond 30 days 400, a bad body 400, and the old slot bookable again. The staff "Reschedule…" panel was also used on screen by the developer during the M3 check (2026-11-29); the patient's 409 "slot just taken" screen is covered by the specs.
 **Threat check:**
 - Who may call this? The appointment's patient and staff; anyone else gets 404.
-- What happens with concurrent or duplicate calls? One transaction through `bookSlot` (D-028); a duplicate click is ignored by the store.
+- What happens with concurrent or duplicate calls? One transaction through `bookSlot` (D-023); a duplicate click is ignored by the store.
 - Which inputs does the client control, and which must the server own? Only the date and time; the doctor, patient, status and reason come from the stored appointment.
 - What could the response leak? The same fields as cancel.
 **Status:** Done
@@ -101,7 +108,7 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 **Acceptance** (each names its evidence):
 - [x] A staff cancel gives the patient one `appointment_cancelled`, and a staff reschedule to a new time one `appointment_rescheduled`, with `_id`, `type`, `message`, `appointment`, `read`, `createdAt` → `backend/tests/notifications.test.js › "a staff cancel gives the patient…"`, `› "a staff reschedule gives…"` (failed with 404/empty before)
 - [x] Nothing is written for a patient's own cancel or move, a staff move to the same time, or a failed attempt; the message is in the patient's time zone and does not carry the cancel reason → `› "no notification when there is nothing to tell"`, `› "the message shows the time…"`, `› "the cancel reason is not copied…"`
-- [x] The notification and the change are one transaction: a forced notification failure leaves the appointment booked, or at its old time → `› "written together with the change (D-031)"` (3 tests, one with six simultaneous cancels)
+- [x] The notification and the change are one transaction: a forced notification failure leaves the appointment booked, or at its old time → `› "written together with the change (D-026)"` (3 tests, one with six simultaneous cancels)
 - [x] The four endpoints: own notifications newest first, unread count, mark one (idempotent, 404 for another user's or a bad id), mark all (`{ updated }`), 401 without a token → `› "reading notifications (B3)"`
 - [x] The patient's header shows a bell with the unread count, polled every 30 seconds, a list with mark one and mark all, Retry for a temporary failure, Escape to close; staff see none; logout stops it and forgets the count and the list, and a late answer is dropped → `app.component.spec.ts › "notification bell"` (16 specs)
 **Mutations** (each failed the named tests, then was undone): no notification for staff, a notification for patients too, written after the commit instead of in it, notified for a same-time move, a patient move notified, a list or mark-one or mark-all not scoped to the caller, oldest first, the count including read ones; frontend: no reset at logout, late answers kept (`mergeMap`), staff polled, bell shown to staff, no double-click guard, message as markup, count not lowered, time in the wrong zone.
@@ -151,15 +158,15 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 ### [M5a] API collection
 **Story:** As a reviewer, I can import one Postman collection and run every endpoint, with its failure cases, against a seeded API.
 **Acceptance** (each names its evidence):
-- [x] All 20 endpoints, with failure cases (401, 403, 404, 400 `VALIDATION`, 409 and the business-rule codes), as 132 requests with 267 assertions → `api-collection/postman/collections/ClinicSlot API/` (Postman v3 YAML, D-033)
+- [x] All 20 endpoints, with failure cases (401, 403, 404, 400 `VALIDATION`, 409 and the business-rule codes), as 132 requests with 267 assertions → `api-collection/postman/collections/ClinicSlot API/` (Postman v3 YAML, D-028)
 - [x] It lints clean (`postman collection lint`, 132 requests) and passes from the terminal against a throwaway API and database: `postman collection run "api-collection/postman/collections/ClinicSlot API" -e … --env-var baseUrl=http://localhost:4100` → 132 requests, 267 assertions, 0 failed (2026-11-29)
 - [x] It can fail: two assertions were broken on purpose (a 409 expected as 200, an error code changed) and exactly those two failed
-- [x] How to import and run it → `api-collection/README.md` (D-033)
+- [x] How to import and run it → `api-collection/README.md` (D-028)
 **Real-run notes:** the first version was Postman v2.1 JSON; the reviewer's Postman refused it in Local Mode, so it was migrated to v3 YAML with `postman collection migrate` (request order and scripts kept; the environment was rewritten by hand) and the run was repeated. A first run found two defects in the collection itself, not in the API: the Postman script sandbox does not format a date with `Intl` the way Node does (the clinic day is now plain UTC+05:30 arithmetic), and a header set in a script is overridden by the request's own auth (the broken-token request now sends the header itself). The run needs a freshly seeded database (it books appointments).
 **Status:** Done
 
 ### [R1] Split the appointment service and store
-**Story:** As a developer reading the code, I can find the rules, the guarded write, the use cases and the reschedule panel each in their own small file, so that the code is quick to understand (D-034).
+**Story:** As a developer reading the code, I can find the rules, the guarded write, the use cases and the reschedule panel each in their own small file, so that the code is quick to understand (D-029).
 **Acceptance** (each names its evidence):
 - [x] No behaviour change: the backend suite is identical before and after (266 tests in 20 files, run on the untouched code first and again after the move); the frontend has 81 specs, all passing, with the spec files unchanged; `npm run stress` passes (no slot booked twice, no patient over 3)
 - [x] `services/appointments.ts` 357 → 184 lines, with `booking-rules.ts` (64) and `booking.ts` (137) beside it; no file imports another in a circle (`promotion.ts` now imports `booking.ts` instead of being handed the write); the three duplicated `Actor` interfaces are one in `actor.ts`; booking and rescheduling share `checkSlot`
@@ -176,7 +183,7 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 Open items:
 - `GET /api/appointments` has no pagination, so the list grows with every appointment ever made → `backend/src/services/appointments.ts` (`listAppointments`).
 - The tests drop the whole `MONGO_URL_TEST` database when they finish, so pointing that variable at the development database would wipe the development data → `backend/tests/helpers.js` (`dropDatabase`).
-- Other existing backend tests may assert buggy behaviour; review each against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`).
+- Existing baseline tests against the business rules (`backend/tests/appointments.test.js`, `backend/tests/auth.test.js`), reviewed 2026-11-29 by reading only (14 tests). One was wrong and is corrected (back-to-back, FINDINGS "Test changes"). Eight are correct and unchanged. Four pass for the wrong reason because they check only the status code: `rejects a time in the past`, `rejects a time off the slot grid`, `a patient can hold at most 3 upcoming appointments` (the limit is covered in `limits.test.js`), `a patient only sees their own appointments` (it never checks whose appointment comes back). Still open: add the error-code and owner assertions to those four, and run the backend suite once to confirm the unchanged tests pass on the current code (the review did not run them).
 - Neither `package.json` has an `engines` field, so the Node requirement in the READMEs is not enforced → `backend/package.json`, `frontend/package.json`.
 - Reschedule has no test that fails when only the doctor write is removed from `bookSlot`: it needs two overlapping moves with different start times, which only arise if a doctor's slot length changes (the booking version is in `tests/concurrency.test.js`) → `backend/tests/reschedule.test.js`.
 - No test races a cancel against a reschedule of the same appointment, so the "still booked and not started" condition in the update itself (`moveAppointment`) is covered only by the earlier check, not by a race → `backend/tests/reschedule.test.js`.
@@ -185,13 +192,13 @@ Open items:
 - The patient's "That slot has just been taken." screen of the reschedule panel (a 409 from another window) has not been checked in a real browser; the specs and the real API cover it → M2 evidence in this file.
 - `GET /api/notifications` has no pagination, like the appointments list → `backend/src/services/notifications.ts` (`listNotifications`).
 - While the bell's list is open, a new notification (the count goes up at the next poll) does not reload the list until it is reopened → `frontend/src/app/ui/notification-bell.component.ts`.
-- The unread count is polled every 30 seconds, so a new notification shows up to 30 seconds late; Socket.IO or server-sent events would remove the wait (D-029).
+- The unread count is polled every 30 seconds, so a new notification shows up to 30 seconds late; Socket.IO or server-sent events would remove the wait (D-024).
 - The bell is not closed by a click outside the panel, only by Escape or a second click on the bell → `notification-bell.component.html`.
 - Waitlist entries for days that have passed stay in the database (the list hides them) → `backend/src/services/waitlist.ts`.
 - The Waitlist page is loaded when it opens, so an entry that was just promoted stays on screen until the page is reopened → `frontend/src/app/pages/waitlist/`.
 - A patient promoted into a slot is not checked against their other appointments (another doctor, the same time) → A-010.
 - On the Book page the error of a failed join appears below the reason box, a long way from the Join button (the booking error sits right above its button) → `frontend/src/app/pages/book/book.component.html`.
-- A waitlist promotion tries every waiting patient in order and, for one who is at the limit of 3, still writes the patient's and the doctor's records before the limit check rejects them; with very many waiting patients this makes a long transaction with more write conflicts. It is correct at clinic scale and is revisited when promotions become slow (D-032) → `backend/src/services/promotion.ts`.
+- A waitlist promotion tries every waiting patient in order and, for one who is at the limit of 3, still writes the patient's and the doctor's records before the limit check rejects them; with very many waiting patients this makes a long transaction with more write conflicts. It is correct at clinic scale and is revisited when promotions become slow (D-027) → `backend/src/services/promotion.ts`.
 - Editing a visit reason (`PATCH /api/appointments/:id`, an endpoint of the original app that no screen calls) goes through the same transaction as a cancel, which it does not need → `backend/src/services/appointments.ts` (`changeUpcoming`).
 - The API collection needs a freshly seeded database and a running API; nothing runs it automatically (no CI) → `api-collection/README.md`. (It was run with the Postman CLI and opened in the Postman app by the developer on 2026-11-29.)
 - The items under "Left for later" in the Part A list above.
@@ -205,12 +212,4 @@ Fixed (each has its entry in `FINDINGS.md`):
 - Expired tokens were accepted, `PATCH /users/me` copied the whole body (a patient could set their own `role`), and a duplicate email gave a 500 (rule 1).
 - The doctor search built a `RegExp` from the query, a missing `doctorId` gave 404 instead of 400, a date such as 2026-02-30 was accepted, and `days` had no upper limit (input checks).
 - The appointments refresh kept running after leaving the page (frontend).
-- The frontend had no tests, so `npm test` failed (M1-T0), and `npm test` watched instead of exiting (D-027).
-
-## Retros
-<!-- /check-milestone appends:
-**M1 retro (YYYY-MM-DD)**
-- Broke: …
-- Why: …
-- Guardrail: …
--->
+- The frontend had no tests, so `npm test` failed (M1-T0), and `npm test` watched instead of exiting (D-022).

@@ -3,7 +3,7 @@ import { NotificationsStore } from '../core/notifications.store';
 import { NotificationListComponent } from './notification-list.component';
 
 // The bell in the header, with the unread count. Opening it loads the list. It lives in the header, on every page,
-// so it uses the store that lasts the whole session (D-030) instead of one provided by a page.
+// so it uses the store that lasts the whole session (D-025) instead of one provided by a page.
 @Component({
   selector: 'app-notification-bell',
   imports: [NotificationListComponent],

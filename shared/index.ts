@@ -4,7 +4,7 @@
 // - The Angular app checks the same shapes before it sends anything.
 // Each entity has its own file (common, auth, users, doctors, appointments, notifications, waitlist). They import one another by the package name,
 // never by a relative path, so the same files work in Node (which needs `.ts` in a path) and in Angular (which does not
-// accept it). Only `zod/mini` is used (the small build: the full zod would add about 430 kB to the Angular bundle, D-024).
+// accept it). Only `zod/mini` is used (the small build: the full zod would add about 430 kB to the Angular bundle, D-019).
 // Business rules that depend on data (the booking window, working hours, the limit, overlaps) are not here; they stay in
 // the API's services.
 // From common only what the apps use; the other building blocks (dateText, objectId ...) are for the files below.

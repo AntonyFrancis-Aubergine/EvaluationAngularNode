@@ -15,9 +15,9 @@ export interface NotificationRow extends AppNotification {
 }
 
 // The patient's notifications, for the bell in the header. Unlike the page stores this one lives as long as the app,
-// because the header is on every page (D-030); it follows the session instead: it starts for a logged-in patient and
+// because the header is on every page (D-025); it follows the session instead: it starts for a logged-in patient and
 // forgets everything, and stops asking, as soon as nobody (or a staff member) is logged in.
-// The unread count is polled (D-029); the list is loaded when the bell is opened.
+// The unread count is polled (D-024); the list is loaded when the bell is opened.
 @Injectable({ providedIn: 'root' })
 export class NotificationsStore {
   readonly #api = inject(ApiService);
@@ -109,7 +109,7 @@ export class NotificationsStore {
     return true;
   }
 
-  // Nothing of one session may be seen in the next (the case D-025 said would need a reset).
+  // Nothing of one session may be seen in the next (the case D-020 said would need a reset).
   #reset(): void {
     this.#count.set(0);
     this.#items.set([]);
