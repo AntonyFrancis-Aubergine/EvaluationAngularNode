@@ -141,7 +141,7 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 ### A-004 "Up to 30 days ahead" means clinic calendar days (2026-11-28)
 **Assumption:** a patient can book any slot whose clinic date is up to today + 30, at any time of day; staff have no limit. The brief only says "30 days ahead".
 **Evidence:** exactly 30 x 24 hours from the request makes day 30 bookable in the evening but not in the morning (the old check did that), so the same patient gets different answers for the same slot; a date is what users and tests can reason about.
-**Revisit when:** reviewers say the window is meant in hours from the request. The check is the single function `isWithinBookingWindow` in `services/appointments.ts`.
+**Revisit when:** reviewers say the window is meant in hours from the request. The check is the single function `isWithinBookingWindow` in `services/booking-rules.ts`.
 
 ### A-005 A user may change only name, email and time zone; other fields are ignored (2026-11-28)
 **Assumption:** `PATCH /api/users/me` updates only `name`, `email` and `timezone`, each checked first. Anything else in the body (`role`, `passwordHash`, `_id`, timestamps) is ignored, not rejected, so a client that sends the whole user back still works.
@@ -232,6 +232,12 @@ Options, the pick and one reason. No test output, no symptoms. Four lines per en
 **Chose:** the v3 format (a folder of `*.request.yaml` files and an environment YAML under `api-collection/postman/`), because the reviewer's Postman refuses JSON collections in Local Mode and asks for v3; it also reviews request by request in a diff, and `postman collection run` and `lint` work on it. It is one ordered story on a freshly seeded database (tokens, ids and dates are collection variables; dates are worked out on the clinic calendar), with a status, error-code and shape assertion on each request.
 **Rejected:** v2.1 JSON, which was the first choice (every Postman version imports it) until the app turned out to refuse it in Local Mode; Bruno, because the project uses Postman.
 **Revisit when:** the collection must run against a database that is not reseeded (each request would then create its own data and clean up).
+
+### D-034 The appointment service and store are split by responsibility; the routes stay the controllers (2026-11-29)
+**Options:** add a controller layer above the services · split the big service and store by responsibility, with dependencies pointing one way · leave them as they were
+**Chose:** the split, as a move with no behaviour change. Backend: `booking-rules.ts` (rules, no database), `booking.ts` (the guarded write, which knows nothing of notifications or the waitlist), `promotion.ts` (uses `booking.ts`), and `appointments.ts` (use cases: who may act, then the write, the notice and the promotion in one transaction); `appointments.ts` went from 357 to 184 lines. Frontend: `appointments.store.ts` (the list and cancel) and `reschedule.store.ts` (the panel and the move). A route is already a thin handler (path, middleware, `parse`, one service call), so controllers would add a hop and no less code.
+**Rejected:** controllers, because the size was in the services, not the routes; leaving it, because a reviewer had to read one 357-line file that mixed four jobs.
+**Revisit when:** a use case needs the same transaction steps as another (then a shared step in its own file), or a second page needs the reschedule panel.
 
 ## With more time
 Roughly in the order I would do them. Each is also in the Backlog of `docs/ROADMAP.md` with where it lives.

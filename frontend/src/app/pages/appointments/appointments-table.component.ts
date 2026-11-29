@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { Slot } from '../../core/models';
-import type { AppointmentRow, RescheduleView } from './appointments.store';
+import type { AppointmentRow } from './appointments.store';
+import type { RescheduleView } from './reschedule.store';
 import { CancelActionComponent } from './cancel-action.component';
 import { ReschedulePanelComponent } from './reschedule-panel.component';
 

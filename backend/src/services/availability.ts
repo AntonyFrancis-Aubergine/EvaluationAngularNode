@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import Appointment from '../models/Appointment.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import type { IUser } from '../models/User.ts';
-import { isWithinBookingWindow } from './appointments.ts';
+import { isWithinBookingWindow } from './booking-rules.ts';
 import type { AvailabilityQuery } from 'clinicslot-shared';
 import { toInstant, minutesOf, formatMinutes, addDays, todayInClinic } from './time.ts';
 

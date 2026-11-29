@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import type { Slot } from '../../core/models';
 import { AlertComponent } from '../../ui/alert.component';
 import { SlotPickerComponent } from '../book/slot-picker.component';
-import type { RescheduleView } from './appointments.store';
+import type { RescheduleView } from './reschedule.store';
 
 // Pick a new date and one of the doctor's free times, then move the appointment. It only says what the user chose
 // (a date, a time, move, close); the page does the work.

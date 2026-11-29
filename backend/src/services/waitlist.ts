@@ -1,18 +1,12 @@
-import type { Types } from 'mongoose';
 import Doctor from '../models/Doctor.ts';
 import Waitlist from '../models/Waitlist.ts';
-import type { Role } from '../models/User.ts';
 import { HttpError, isDuplicateKeyError } from '../errors.ts';
 import type { WaitlistBody } from 'clinicslot-shared';
 import { PATIENT_WINDOW_DAYS } from 'clinicslot-shared';
-import { isWithinBookingWindow } from './appointments.ts';
+import type { Actor } from './actor.ts';
+import { isWithinBookingWindow } from './booking-rules.ts';
 import type { IDoctor } from '../models/Doctor.ts';
 import { formatMinutes, minutesOf, toInstant, todayInClinic } from './time.ts';
-
-interface Actor {
-  _id: Types.ObjectId;
-  role: Role;
-}
 
 // True when today's last slot of this doctor has already started (the same grid as the free times: the last slot is the last
 // one that still ends by the doctor's closing time). A doctor whose hours fit no slot has none to wait for either.

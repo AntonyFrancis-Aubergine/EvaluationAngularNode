@@ -1,13 +1,13 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, from, interval, switchMap } from 'rxjs';
-import { PATIENT_WINDOW_DAYS, check, reasonBody, rescheduleBody } from 'clinicslot-shared';
+import { interval } from 'rxjs';
+import { check, reasonBody } from 'clinicslot-shared';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import type { AppError } from '../../core/error-message';
-import { attempt, toAppError } from '../../core/error-message';
-import { clinicDayPlus, clinicToday, formatWhen } from '../../core/format-time';
-import type { Appointment, Slot } from '../../core/models';
+import { toAppError } from '../../core/error-message';
+import { formatWhen } from '../../core/format-time';
+import type { Appointment } from '../../core/models';
 
 const REFRESH_MS = 15000;
 
@@ -28,21 +28,9 @@ export interface AppointmentRow {
   canChange: boolean;
 }
 
-// The open "Reschedule" panel: which appointment, the free times of the chosen day, and what is on its way.
-export interface RescheduleView {
-  id: string;
-  doctorName: string;
-  minDate: string;
-  maxDate: string | null;
-  slots: Slot[];
-  slotsLoading: boolean;
-  slotsError: AppError | null;
-  chosenTime: string | null; // startsAt of the chosen slot
-  sending: boolean;
-}
-
-// The state of the appointments page. The page provides it, so it lives and ends with the page:
-// the polling stops when the page is left, and nothing of it survives a logout.
+// The list of appointments on the page, kept fresh, and cancelling one. The page provides it, so it lives and ends with
+// the page: the polling stops when the page is left, and nothing of it survives a logout. Moving an appointment is the
+// RescheduleStore's job; it reads and updates the list through find() and patch().
 @Injectable()
 export class AppointmentsStore {
   readonly #api = inject(ApiService);
@@ -50,20 +38,10 @@ export class AppointmentsStore {
 
   readonly #appointments = signal<Appointment[]>([]);
   readonly #loading = signal(true);
+  // The one error line of the page: a failed load, cancel or move shows here
   readonly #error = signal<AppError | null>(null);
   readonly #cancellingId = signal<string | null>(null);
-  readonly #reschedulingId = signal<string | null>(null);
-  readonly #slots = signal<Slot[]>([]);
-  readonly #slotsLoading = signal(false);
-  readonly #slotsError = signal<AppError | null>(null);
-  readonly #slot = signal<Slot | null>(null);
-  readonly #movingId = signal<string | null>(null);
-  #date = '';
   #loaded = false;
-
-  // Only the answer for the latest date asked is used (switchMap drops an earlier one), so a late answer cannot show
-  // the free times of another day.
-  readonly #slotRequests$ = new Subject<{ doctorId: string; date: string }>();
 
   readonly loading = this.#loading.asReadonly();
   readonly error = this.#error.asReadonly();
@@ -84,43 +62,14 @@ export class AppointmentsStore {
         canChange: appointment.status === 'booked' && new Date(appointment.startsAt).getTime() > now,
       }));
   });
-  // The panel for the appointment being rescheduled, or null when none is open. A patient can move one up to
-  // 30 clinic days ahead (rule 6); staff have no limit.
-  readonly reschedule = computed<RescheduleView | null>(() => {
-    const id = this.#reschedulingId();
-    const appointment = this.#appointments().find((a) => a._id === id);
-    if (!id || !appointment) return null;
-    return {
-      id,
-      doctorName: appointment.doctor.name,
-      minDate: clinicToday(),
-      maxDate: this.#auth.isStaff() ? null : clinicDayPlus(PATIENT_WINDOW_DAYS),
-      slots: this.#slots(),
-      slotsLoading: this.#slotsLoading(),
-      slotsError: this.#slotsError(),
-      chosenTime: this.#slot()?.startsAt ?? null,
-      sending: this.#movingId() === id,
-    };
-  });
 
   constructor() {
     // Keep the list fresh so staff see bookings made at the front desk. A failed request only shows the error:
     // the next poll still runs, because the server may well be back by then.
-    const destroyRef = inject(DestroyRef);
     void this.load();
     interval(REFRESH_MS)
-      .pipe(takeUntilDestroyed(destroyRef))
+      .pipe(takeUntilDestroyed(inject(DestroyRef)))
       .subscribe(() => void this.load(true));
-    this.#slotRequests$
-      .pipe(
-        switchMap(({ doctorId, date }) => from(attempt(this.#api.availability(doctorId, date)))),
-        takeUntilDestroyed(destroyRef),
-      )
-      .subscribe((result) => {
-        this.#slots.set('data' in result ? (result.data[0]?.slots ?? []) : []);
-        this.#slotsError.set('error' in result ? result.error : null);
-        this.#slotsLoading.set(false);
-      });
   }
 
   // The first load (and Retry) shows "Loading"; a poll is silent, so the table does not blink every 15 seconds.
@@ -153,7 +102,7 @@ export class AppointmentsStore {
     this.#cancellingId.set(id);
     try {
       const updated = await this.#api.cancel(id, checked.data.reason ?? '');
-      this.#appointments.update((list) => list.map((x) => (x._id === id ? { ...x, status: updated.status, cancelReason: updated.cancelReason } : x)));
+      this.patch(id, { status: updated.status, cancelReason: updated.cancelReason });
       return true;
     } catch (err) {
       this.#error.set({ ...toAppError(err), temporary: false }); // pressing the same button again is the retry
@@ -163,70 +112,16 @@ export class AppointmentsStore {
     }
   }
 
-  openReschedule(id: string): void {
-    this.#error.set(null);
-    this.#reschedulingId.set(id);
-    this.#date = '';
-    this.#slots.set([]);
-    this.#slot.set(null);
-    this.#slotsError.set(null);
-    this.#slotsLoading.set(false);
+  // For the RescheduleStore: one appointment of the list, a change to it from the server's answer, and the page's error line
+  find(id: string): Appointment | undefined {
+    return this.#appointments().find((a) => a._id === id);
   }
 
-  closeReschedule(): void {
-    this.#reschedulingId.set(null);
-    this.#error.set(null);
+  patch(id: string, changes: Partial<Appointment>): void {
+    this.#appointments.update((list) => list.map((a) => (a._id === id ? { ...a, ...changes } : a)));
   }
 
-  // The free times of the appointment's own doctor on that day. Also the Retry of the free times.
-  // No date: nothing to show, and no old slot stays chosen.
-  loadSlots(date: string): void {
-    this.#date = date;
-    this.#slot.set(null);
-    this.#slotsError.set(null);
-    const appointment = this.#appointments().find((a) => a._id === this.#reschedulingId());
-    if (!appointment || !date) {
-      this.#slots.set([]);
-      this.#slotsLoading.set(false);
-      return;
-    }
-    this.#slotsLoading.set(true);
-    this.#slotRequests$.next({ doctorId: appointment.doctor._id, date });
-  }
-
-  retrySlots(): void {
-    this.loadSlots(this.#date);
-  }
-
-  chooseSlot(slot: Slot): void {
-    this.#slot.set(slot);
-  }
-
-  // true when the appointment has moved; on failure the error is set and the free times are loaded again, so the
-  // slot that was just taken shows as taken. Not optimistic: a slot is contested, so nothing changes until the
-  // server has answered, and the appointment keeps its time until then (and after a failure).
-  async move(): Promise<boolean> {
-    const id = this.#reschedulingId();
-    const slot = this.#slot();
-    if (!id || !slot || this.#movingId()) return false; // nothing chosen, or a move is already on its way
-    // The same contract the API checks with (clinicslot-shared)
-    const checked = check(rescheduleBody, { date: this.#date, time: slot.time });
-    if (checked.error !== undefined) {
-      this.#error.set({ message: checked.error, temporary: false });
-      return false;
-    }
-    this.#error.set(null);
-    this.#movingId.set(id);
-    const result = await attempt(this.#api.reschedule(id, checked.data));
-    this.#movingId.set(null);
-    if ('data' in result) {
-      const { startsAt, endsAt } = result.data;
-      this.#appointments.update((list) => list.map((x) => (x._id === id ? { ...x, startsAt, endsAt } : x)));
-      this.#reschedulingId.set(null);
-      return true;
-    }
-    this.loadSlots(this.#date);
-    this.#error.set({ ...result.error, temporary: false }); // pressing Move again is the retry
-    return false;
+  showError(error: AppError | null): void {
+    this.#error.set(error);
   }
 }

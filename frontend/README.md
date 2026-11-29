@@ -61,7 +61,7 @@ src/
     pages/
       login/               the login form
       book/                book.component (smart) + book.store, doctor-list and slot-picker (presentational)
-      appointments/        appointments.component (smart) + appointments.store, appointments-table, cancel-action and reschedule-panel
+      appointments/        appointments.component (smart) + appointments.store (the list, cancel) and reschedule.store (the panel, the move), appointments-table, cancel-action and reschedule-panel
       waitlist/            waitlist.component (smart) + waitlist.store and waitlist-table (patients only)
   environments/environment.ts
 ```

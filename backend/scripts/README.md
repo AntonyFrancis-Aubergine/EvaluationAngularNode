@@ -13,7 +13,7 @@ It exits 0 on PASS and 1 if either is broken. It only touches its own database, 
 
 ## What stops a double booking
 
-Booking, rescheduling and waitlist promotion are one guarded write, `writeBooking` in `src/services/appointments.ts` (`bookSlot` runs it in its own transaction; a promotion runs it inside the cancel or move that freed the slot; a reschedule passes `moving`: it skips the limit count, leaves the appointment's own old time out of the overlap check, and updates instead of inserting). It has three guards, and each covers what the others cannot:
+Booking, rescheduling and waitlist promotion are one guarded write, `writeBooking` in `src/services/booking.ts` (`bookSlot` runs it in its own transaction; a promotion runs it inside the cancel or move that freed the slot; a reschedule passes `moving`: it skips the limit count, leaves the appointment's own old time out of the overlap check, and updates instead of inserting). It has three guards, and each covers what the others cannot:
 
 | Guard | Stops | How |
 |---|---|---|

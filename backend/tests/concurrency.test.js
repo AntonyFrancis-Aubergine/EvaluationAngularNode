@@ -1,5 +1,5 @@
 import Appointment from '../src/models/Appointment.js';
-import { bookSlot } from '../src/services/appointments.ts';
+import { bookSlot } from '../src/services/booking.ts';
 import { toInstant } from '../src/services/time.js';
 import { app, request, setup, teardown, reset, tokenFor, inDays } from './helpers.js';
 

@@ -2,15 +2,10 @@ import type { ClientSession, Types } from 'mongoose';
 import Doctor from '../models/Doctor.ts';
 import Notification from '../models/Notification.ts';
 import User from '../models/User.ts';
-import type { Role } from '../models/User.ts';
+import type { Actor } from './actor.ts';
 import { HttpError } from '../errors.ts';
 import type { NotificationType } from 'clinicslot-shared';
 import { formatInZone } from './time.ts';
-
-interface Actor {
-  _id: Types.ObjectId;
-  role: Role;
-}
 
 // What the API returns for a notification: exactly these fields (never the user or the version key).
 const PUBLIC_FIELDS = 'type message appointment read createdAt';

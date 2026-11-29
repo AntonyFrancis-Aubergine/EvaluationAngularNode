@@ -92,7 +92,8 @@ src/
   seed.ts          the demo data
   express.d.ts     types only: adds req.user to Express's Request
   models/          Mongoose models: User, Doctor, Appointment, Notification, Waitlist
-  services/        the rules and all database access (appointments.ts holds the guarded booking write; promotion.ts gives a freed slot to the waitlist)
+  services/        the rules and all database access. For appointments: booking-rules.ts (the rules, no database), booking.ts (the guarded write),
+                   appointments.ts (the use cases), promotion.ts (a freed slot goes to the waitlist), notifications.ts (D-034)
   routes/          thin routers: path, middleware, one service call
   middleware/      authenticate, requireRole, error handling
 tests/             Vitest and Supertest, against a real MongoDB
@@ -104,5 +105,5 @@ scripts/           stress-booking.js, a check for double booking (see scripts/RE
 - Imports use explicit `.ts` extensions, because Node runs the files directly. `clinicslot-shared` is a `file:../shared` dependency (a link, no copy), and `npm install` here also installs its own dependency (the `postinstall` script), and `npm run lint` checks it too.
 - Strict TypeScript is on. The decisions behind the TypeScript setup, and the few places that need a type assertion, are in D-014 in [DECISIONS.md](../DECISIONS.md).
 - The brief says reviewers import `src/app.js` and `src/db.js` (and the original tests also used the models and `services/time`). Those paths are one-line re-exports of the `.ts` files (`src/app.js`, `src/db.js`, `src/models/*.js`, `src/services/time.js`), so `import` and `require('./src/app.js')` both work in plain Node, and `tests/stable-surface.test.js` guards them (D-021). New code imports the `.ts` files directly. The package is `"type": "module"`, so a CommonJS `.js` test file will not run in it.
-- Booking, rescheduling and waitlist promotion go through one guarded write, `writeBooking` in `services/appointments.ts` (`bookSlot` runs it in its own transaction; D-022, D-028, D-032): a transaction that first writes the patient's and the doctor's records, plus a unique index on booked `(doctor, startsAt)`. `connect()` builds the indexes before the server starts, so a database that already holds two booked appointments for the same doctor and start time stops at startup with the index error; cancel one of each pair and start again.
+- Booking, rescheduling and waitlist promotion go through one guarded write, `writeBooking` in `services/booking.ts` (`bookSlot` runs it in its own transaction; D-022, D-028, D-032): a transaction that first writes the patient's and the doctor's records, plus a unique index on booked `(doctor, startsAt)`. `connect()` builds the indexes before the server starts, so a database that already holds two booked appointments for the same doctor and start time stops at startup with the index error; cancel one of each pair and start again.
 - Known defects are listed in the Backlog of [docs/ROADMAP.md](../docs/ROADMAP.md).

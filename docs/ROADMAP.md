@@ -158,6 +158,15 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 **Real-run notes:** the first version was Postman v2.1 JSON; the reviewer's Postman refused it in Local Mode, so it was migrated to v3 YAML with `postman collection migrate` (request order and scripts kept; the environment was rewritten by hand) and the run was repeated. A first run found two defects in the collection itself, not in the API: the Postman script sandbox does not format a date with `Intl` the way Node does (the clinic day is now plain UTC+05:30 arithmetic), and a header set in a script is overridden by the request's own auth (the broken-token request now sends the header itself). The run needs a freshly seeded database (it books appointments).
 **Status:** Done
 
+### [R1] Split the appointment service and store
+**Story:** As a developer reading the code, I can find the rules, the guarded write, the use cases and the reschedule panel each in their own small file, so that the code is quick to understand (D-034).
+**Acceptance** (each names its evidence):
+- [x] No behaviour change: the backend suite is identical before and after (266 tests in 20 files, run on the untouched code first and again after the move); the frontend has 81 specs, all passing, with the spec files unchanged; `npm run stress` passes (no slot booked twice, no patient over 3)
+- [x] `services/appointments.ts` 357 → 184 lines, with `booking-rules.ts` (64) and `booking.ts` (137) beside it; no file imports another in a circle (`promotion.ts` now imports `booking.ts` instead of being handed the write); the three duplicated `Actor` interfaces are one in `actor.ts`; booking and rescheduling share `checkSlot`
+- [x] `appointments.store.ts` 232 → 127 lines, with the reschedule state in `reschedule.store.ts` (145)
+**Test changes:** `tests/concurrency.test.js` imports `bookSlot` from `services/booking.ts` instead of `services/appointments.ts`. No assertion changed.
+**Status:** Done
+
 ---
 
 ## Next
