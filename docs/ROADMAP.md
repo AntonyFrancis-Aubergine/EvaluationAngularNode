@@ -147,7 +147,7 @@ Each rule runs the same loop: walkthrough (read-only), then two commits: (1) the
 ---
 
 ## Next
-- **M5 — Write-up:** final `DECISIONS.md` (with what we would do with more time and the AI-use specifics), README check (setup steps, versions and commands). The API collection is done (below).
+- **M5 — Write-up:** final `DECISIONS.md` (with what we would do with more time and the AI-use specifics). The API collection (below) and the README check are done: every command and version in the three READMEs was compared with the `package.json` scripts, the Angular CLI's `engines`, `docker-compose.yml` and `.env.example` (2026-11-29); the Node wording now follows the CLI (`^22.22.3 || ^24.15.0 || >=26`), the seed's deletion of the development data is stated in the root and backend READMEs, and the models, services, routes and the API collection are listed.
 
 ## Backlog
 Open items:

@@ -6,7 +6,7 @@ The stack is an Angular 22 frontend (`frontend/`, zoneless, standalone component
 
 ## Run it
 
-You need Node 22.22.3 or newer (or 24.15+), which the Angular 22 CLI requires, and Docker (or a local MongoDB 7 running as a replica set). The backend on its own needs Node 22.18 or newer, because Node runs its TypeScript files directly and there is no build step.
+You need Node 22.22.3 or newer in the 22 line, 24.15 or newer, or 26 and up (what the Angular 22 CLI accepts), and Docker (or a local MongoDB 7 running as a replica set). The backend on its own needs Node 22.18 or newer, because Node runs its TypeScript files directly and there is no build step.
 
 ```bash
 docker compose up -d                 # MongoDB as a single-node replica set
@@ -14,7 +14,7 @@ docker compose up -d                 # MongoDB as a single-node replica set
 cd backend
 cp .env.example .env
 npm install                          # also installs shared/ (the clinicslot-shared package: the Zod contracts both apps use)
-npm run seed                         # demo users and doctors
+npm run seed                         # demo users and doctors (deletes the users, doctors and appointments in MONGO_URL first)
 npm run dev                          # http://localhost:4000
 npm test                             # needs MongoDB running
 npm run check                        # lint, type-check, then the tests
@@ -26,6 +26,8 @@ npm test                             # frontend tests, run once
 npm run build                        # frontend production build
 npm run check                        # frontend lint, tests, then the production build
 ```
+
+The API collection (Postman, every endpoint with its failure cases) is in [`api-collection/`](api-collection/README.md): seed, start the API, then run it.
 
 **No Docker?** A local MongoDB run as a single-node replica set named `rs0` works too (transactions need a replica set). In `mongod.conf` set `replication:` / `replSetName: rs0`, restart `mongod`, and run once `mongosh --eval "rs.initiate({_id:'rs0', members:[{_id:0, host:'localhost:27017'}]})"`. The URLs in `.env.example` already use `directConnection=true`. The project was run this way (a local MongoDB 9), because Docker was not available; `docker-compose.yml` pins `mongo:7` (D-009).
 

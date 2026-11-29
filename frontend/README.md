@@ -4,7 +4,7 @@ The web app for ClinicSlot: Angular 22 with standalone components and signals. I
 
 ## Requirements
 
-- **Node 22.22.3 or newer, or 24.15+** (the Angular 22 CLI requires it).
+- **Node 22.22.3 or newer in the 22 line, 24.15 or newer, or 26 and up** (what the Angular 22 CLI accepts).
 - The backend running on `http://localhost:4000`. See [backend/README.md](../backend/README.md).
 
 ## Run it
@@ -41,7 +41,7 @@ src/
   styles.css               Tailwind, the theme tokens (colours, font) and the few @utility classes
   app/
     app.config.ts          providers: zoneless change detection, router, HttpClient with the auth interceptor
-    app.routes.ts          routes: login, book and appointments (lazy-loaded), with the auth guard
+    app.routes.ts          routes: login, book, appointments and waitlist (lazy-loaded), with the auth guard (and the patient guard for the waitlist)
     app.component.ts       the header and the router outlet
     testing.ts             `settle(fixture)`, used by the specs after a request is answered
     core/

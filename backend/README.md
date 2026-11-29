@@ -37,10 +37,10 @@ Read from `.env` (copied from `.env.example`) or from the real environment. Node
 |---|---|
 | `npm start` | Runs the server once (`node src/server.ts`) |
 | `npm run dev` | Runs the server and restarts it when a file changes |
-| `npm run seed` | **Deletes all users, doctors and appointments** in the `MONGO_URL` database, then creates the demo data |
+| `npm run seed` | **Deletes all users, doctors and appointments** in the `MONGO_URL` database (the default is the development database), then creates the demo data. It leaves notifications and waitlist entries alone. Set `MONGO_URL` to a throwaway database to try things out. |
 | `npm test` | Runs the tests once with Vitest. Needs MongoDB running. |
 | `npx tsc --noEmit` | Type-checks `src/` (strict mode). It never writes files. |
-| `npm run lint` | ESLint over `src/`, `tests/` and `scripts/`: no `any`, `import type` for types, `===`. |
+| `npm run lint` | ESLint over the backend, then over `../shared`: no `any`, `import type` for types, `===`. |
 | `npm run stress` | Many users book at the same moment through two API processes on a throwaway database, then checks that no slot was booked twice and no patient went over 3 upcoming appointments. See [scripts/README.md](scripts/README.md). |
 | `npm run check` | Lint, then the type check, then the tests. It stops at the first failure, so run it before every commit. |
 
@@ -91,8 +91,8 @@ src/
   validation.ts    parse(): checks a request body or query against a contract from the clinicslot-shared package (../shared)
   seed.ts          the demo data
   express.d.ts     types only: adds req.user to Express's Request
-  models/          Mongoose models: User, Doctor, Appointment
-  services/        the rules and all database access
+  models/          Mongoose models: User, Doctor, Appointment, Notification, Waitlist
+  services/        the rules and all database access (appointments.ts holds the guarded booking write; promotion.ts gives a freed slot to the waitlist)
   routes/          thin routers: path, middleware, one service call
   middleware/      authenticate, requireRole, error handling
 tests/             Vitest and Supertest, against a real MongoDB
