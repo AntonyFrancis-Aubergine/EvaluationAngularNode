@@ -25,6 +25,23 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('header')).toBeNull();
   });
 
+  // B2: the Waitlist page is for patients, so only they get the link
+  it.each([
+    ['patient', true],
+    ['receptionist', false],
+    ['admin', false],
+  ])('the header link to the waitlist is shown to a %s: %s', (role, shown) => {
+    localStorage.setItem(
+      'clinicslot.user',
+      JSON.stringify({ _id: '1', name: 'Asha', email: 'asha@clinic.test', role, timezone: 'Asia/Kolkata' }),
+    );
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector('header nav a[href="/waitlist"]');
+    expect(link !== null).toBe(shown);
+  });
+
   it('shows the logged-in user and role in the header', () => {
     localStorage.setItem(
       'clinicslot.user',

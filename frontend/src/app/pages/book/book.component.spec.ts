@@ -1,5 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import { environment } from '../../../environments/environment';
@@ -88,6 +89,81 @@ describe('BookComponent', () => {
 
     const post = http.expectOne((r) => r.method === 'POST' && r.url === `${environment.apiUrl}/appointments`);
     expect(post.request.body).toMatchObject({ doctorId: doctor._id, time: '10:00', reason: 'Check-up' });
+  });
+
+  // B2: a patient can join the waitlist for a day that has no free times; the API takes the doctor and the clinic date.
+  describe('joining the waitlist', () => {
+    const taken = { time: '10:00', startsAt: '2030-01-01T04:30:00.000Z', available: false };
+    const free = { time: '10:30', startsAt: '2030-01-01T05:00:00.000Z', available: true };
+    const waitlistUrl = `${environment.apiUrl}/waitlist`;
+
+    it('offers Join waitlist when every time of the day is taken', async () => {
+      const { page } = await openDoctor([taken, { ...taken, time: '11:00' }]);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeDefined();
+    });
+
+    it('offers nothing when a time is free', async () => {
+      const { page } = await openDoctor([taken, free]);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeUndefined();
+    });
+
+    it('offers nothing when the doctor has no times at all that day', async () => {
+      const { page } = await openDoctor([]);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeUndefined();
+    });
+
+    it('is not offered to staff, who cannot join', async () => {
+      localStorage.setItem(
+        'clinicslot.user',
+        JSON.stringify({ _id: 'u1', name: 'Desk', email: 'd@clinic.test', role: 'receptionist', timezone: 'Asia/Kolkata' }),
+      );
+      const { page } = await openDoctor([taken]);
+
+      expect(buttonWith(page, 'Join waitlist')).toBeUndefined();
+    });
+
+    it('sends the doctor and the date, then opens the waitlist', async () => {
+      const { fixture, http, page } = await openDoctor([taken]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      buttonWith(page, 'Join waitlist')!.click();
+      const post = http.expectOne((r) => r.method === 'POST' && r.url === waitlistUrl);
+      expect(post.request.body).toEqual({ doctorId: doctor._id, date: page.querySelector<HTMLInputElement>('#date')!.value });
+      post.flush({ _id: 'w1', doctor, date: '2030-01-01', createdAt: '2030-01-01T00:00:00.000Z' });
+      await settle(fixture);
+
+      expect(navigate).toHaveBeenCalledWith(['/waitlist']);
+    });
+
+    it('shows what the server said when the patient is already on the list, and stays on the page', async () => {
+      const { fixture, http, page } = await openDoctor([taken]);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      buttonWith(page, 'Join waitlist')!.click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === waitlistUrl)
+        .flush(
+          { error: { code: 'ALREADY_ON_WAITLIST', message: 'You are already on the waitlist for this day.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle(fixture);
+
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain('You are already on the waitlist for this day.');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('sends the join once, however many times the button is clicked', async () => {
+      const { http, page } = await openDoctor([taken]);
+
+      const join = buttonWith(page, 'Join waitlist')!;
+      join.click();
+      join.click();
+
+      http.expectOne((r) => r.method === 'POST' && r.url === waitlistUrl); // throws if there are two
+    });
   });
 
   // Skill rule: a temporary failure (no connection, 5xx) offers Retry, and Retry asks again for the same thing.

@@ -11,6 +11,7 @@ import {
   reasonBody,
   rescheduleBody,
   searchQuery,
+  waitlistBody,
 } from 'clinicslot-shared';
 
 // The contracts in clinicslot-shared describe every request the API takes, and the Angular app uses the same package.
@@ -75,6 +76,25 @@ describe('shared contracts', () => {
 
   test('the notification types are the three the brief names', () => {
     expect(NOTIFICATION_TYPES).toEqual(['appointment_cancelled', 'appointment_rescheduled', 'waitlist_promoted']);
+  });
+
+  describe('waitlistBody', () => {
+    test('takes a doctor and a date, and drops everything else', () => {
+      expect(check(waitlistBody, { doctorId: id, date: '2026-12-01', patient: id, time: '10:30' }).data).toEqual({
+        doctorId: id,
+        date: '2026-12-01',
+      });
+    });
+
+    test.each([
+      ['a missing doctorId', { date: '2026-12-01' }, 'doctorId'],
+      ['a doctorId that is not an id', { doctorId: 'not-an-id', date: '2026-12-01' }, 'doctorId'],
+      ['a missing date', { doctorId: id }, 'date'],
+      ['a date that does not exist', { doctorId: id, date: '2027-02-30' }, 'date'],
+      ['a date that is an object', { doctorId: id, date: { $gt: '' } }, 'date'],
+    ])('refuses %s with a message that names the field', (_label, input, field) => {
+      expect(check(waitlistBody, input).error).toContain(field);
+    });
   });
 
   describe('profileBody', () => {

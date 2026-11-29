@@ -10,7 +10,8 @@
     "./users": "./users.ts",
     "./doctors": "./doctors.ts",
     "./appointments": "./appointments.ts",
-    "./notifications": "./notifications.ts"
+    "./notifications": "./notifications.ts",
+    "./waitlist": "./waitlist.ts"
   },
   "description": "The request contracts shared by the API and the Angular app (see index.ts and D-024)",
   "dependencies": {
